@@ -4,6 +4,10 @@
 
 [Paper (PDF)](paper/main.pdf) · [Source](paper/main.tex) · [Exact values and placements](code/answers.txt) · [Guide to the checks](code/README.md)
 
+![Why an odd side costs a linear term: the missing balanced cut and splitting the middle switch](paper/figures/switches.svg)
+
+*Why an odd side costs a linear term (Figure 1 of the paper): half-integer cuts $g \in \mathbb{Z} + \frac12$ miss the zero-loss balanced cut $g=0$ available on even boards (A), while the three zeros $I, J, K$ of the limiting comparison split the difference colour into an essential $B, W, B, W$ pattern (B).*
+
 Let $a(n)$ be the largest common size of two armies of queens on an ordinary
 $n\times n$ board with no attacks between colours. For odd $n$,
 
