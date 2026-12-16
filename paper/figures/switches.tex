@@ -1,0 +1,62 @@
+% Panel B plots the continuum comparison in (central-comparison) with f=e.
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[font=\footnotesize,text=pqInk,>=Stealth,
+  rule/.style={draw=pqInk,line width=.45pt},
+  head/.style={font=\footnotesize\bfseries,anchor=west,inner sep=0pt},
+  grid/.style={draw=pqInk!24,line width=.3pt}]
+  \node[head] at (0,5.33) {A\quad The missing balanced cut};
+  \node[head] at (8.04,5.33) {B\quad Splitting the middle switch};
+  \draw[pqInk!30] (7.47,.04)--(7.47,5.48);
+  \begin{scope}[shift={(3.72,1.36)},x=1.4cm,y=.93cm]
+    \node at (0,3.56) {Linear loss in units of $n/24$};
+    \foreach \v in {0,1,2,3}{
+      \draw[grid] (-2.04,\v)--(2.04,\v);
+      \node[left] at (-2.04,\v) {$\v$};
+    }
+    \draw[rule,->] (-2.08,0)--(2.2,0) node[right] {$g$};
+    \draw[pqInk!62] (-1.6,3.2)--(0,0)--(1.6,3.2);
+    \foreach \x in {-1,0,1}{
+      \draw[pqTeal,fill=white,line width=.9pt] (\x,{2*abs(\x)}) circle[radius=2.05pt];
+      \node[below] at (\x,-.04) {$\x$};
+    }
+    \foreach \x/\s in {-1.5/{-\tfrac32},-.5/{-\tfrac12},.5/{\tfrac12},1.5/{\tfrac32}}{
+      \draw[pqAmber,densely dotted] (\x,0)--(\x,{2*abs(\x)});
+      \fill[pqAmber] (\x,{2*abs(\x)}) circle[radius=2.15pt];
+      \node[below,pqAmber] at (\x,-.04) {$\s$};
+    }
+    \draw[pqTeal,fill=white,line width=.9pt] (-1.31,-1.08) circle[radius=2.05pt];
+    \node[right] at (-1.2,-1.08) {even $n$};
+    \fill[pqAmber] (.33,-1.08) circle[radius=2.15pt];
+    \node[right] at (.44,-1.08) {odd $n$};
+  \end{scope}
+  \begin{scope}[shift={(10.64,3.47)},x=1.69cm,y=6.27cm]
+    \node at (.70,.189) {White advantage divided by $e$};
+    \foreach \x in {-1,0,1,2}
+      \draw[grid] (\x,-.39)--(\x,.115);
+    \draw[rule,->] (-1.23,0)--(2.47,0) node[right] {$v/e$};
+    \draw[rule] (0,-.39)--(0,.115);
+    \foreach \x/\lab in {\oddRootI/I,\oddRootJ/J,\oddRootK/K}{
+      \draw[pqAmber,densely dotted] (\x,0)--(\x,-.465);
+      \fill[pqAmber] (\x,0) circle[radius=1.7pt];
+      \node[above,pqAmber] at (\x,.045) {$\lab$};
+    }
+    \draw[pqTeal,line width=1pt] plot coordinates {\oddAdvantage};
+    \foreach \x in {-1,0,1,2}
+      \node[below,fill=white,inner sep=1pt] at (\x,-.013) {$\x$};
+    \foreach \l/\r/\bg/\ink/\lab in {-1.19/\oddRootI/pqInk/white/B,
+      \oddRootI/\oddRootJ/pqBlue/pqInk/W,\oddRootJ/\oddRootK/pqInk/white/B,
+      \oddRootK/2.37/pqBlue/pqInk/W}{
+      \fill[\bg] (\l,-.48) rectangle (\r,-.397);
+      \node[text=\ink] at ({(\l+\r)/2},-.4385) {\lab};
+    }
+    \draw[rule] (-1.19,-.48) rectangle (2.37,-.397);
+  \end{scope}
+\end{tikzpicture}
+\caption{Why an odd side costs a linear term. A shows the loss $n|g|/12$
+before quadratic terms are included. In B the three zeros of the limiting
+comparison~\eqref{eq:central-comparison} determine the preferred difference
+colour. The bar reads black, white, black, white in increasing order
+of the diagonal index. The middle interval of black is essential.}
+\label{fig:switches}
+\end{figure}

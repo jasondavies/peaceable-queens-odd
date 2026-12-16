@@ -1,0 +1,2894 @@
+\pdfoutput=1
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,labelsep=period,skip=6pt]{caption}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[colorlinks=true,urlcolor=blue!55!black,citecolor=blue!55!black,linkcolor=blue!55!black]{hyperref}
+\definecolor{pqInk}{RGB}{32,53,78}
+\definecolor{pqBlue}{RGB}{192,224,244}
+\definecolor{pqTeal}{RGB}{32,118,111}
+\definecolor{pqAmber}{RGB}{149,67,17}
+\hypersetup{
+  pdftitle={Peaceable Queens on Odd Squares},
+  pdfauthor={Jason Davies},
+  pdfsubject={Extremal combinatorics and computer-assisted proof}
+}
+
+\emergencystretch=1.5em
+\setlist{itemsep=2pt,parsep=0pt,topsep=5pt}
+\clubpenalty=5000
+\widowpenalty=5000
+\displaywidowpenalty=5000
+\renewcommand{\arraystretch}{1.08}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{7pt plus 2pt minus 3pt}%
+  \setlength{\belowdisplayskip}{7pt plus 2pt minus 3pt}}
+\setlength{\textfloatsep}{14pt plus 2pt minus 3pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\numberwithin{equation}{section}
+
+\newcommand{\RR}{\mathbb{R}}
+
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\EE}{\mathbb{E}}
+\newcommand{\PP}{\Pr}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\fl}[1]{\lfloor #1 \rfloor}
+\newcommand{\ce}[1]{\lceil #1 \rceil}
+\newcommand{\maj}{\operatorname{maj}}
+\newcommand{\dist}{\operatorname{dist}}
+
+\title{\textbf{Peaceable Queens on Odd Squares}}
+\author{Jason Davies\thanks{\href{mailto:jason@jasondavies.com}{\texttt{jason@jasondavies.com}}}}
+\date{16 December 2026}
+\makeatletter
+\renewcommand{\@maketitle}{%
+  \begin{center}
+    {\LARGE \@title\par}\vspace{.65em}
+    \ifx\@author\@empty\else{\large\@author\par}\medskip\fi
+    {\large \@date\par}
+  \end{center}\vspace{.4em}}
+\makeatother
+
+\input{figures/samples}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Let $a(n)$ be the largest common size of two peaceable armies of queens
+on an $n\times n$ board. On odd squares we prove
+\[
+ a(n)=\frac7{48}n^2-c_*n+b_*\sqrt n+O(n^{1/7}),
+ \qquad c_*=0.00623132\ldots,\quad b_*=-0.00796968\ldots .
+\]
+A sextic determines both constants. The exponent $1/7$ is sharp in every
+odd residue modulo twelve. We determine the upper limit of the remainder,
+classify the placements near it and prove that the normalized remainder
+has different distributions on different sequences of dyadic intervals.
+For sufficiently large odd $n$, nine integer cuts and four parity offsets
+give an exact formula. Two lattice searches compute the value and a
+compact optimal placement in time polynomial in the bit length of $n$.
+The larger army can have at most two extra queens at optimality, and
+this bound is attained infinitely often in every odd residue.
+\end{abstract}
+
+\subsection*{Verification and scope}
+This is a computer-assisted mathematical proof with partial Lean~4.37.0
+formalization. The written proof supplies the geometric and analytic
+reductions, including the arguments from the geometry of numbers.
+External Python programs check finite comparisons with integers and
+rational intervals. Lean checks algebraic deductions and threshold
+arithmetic with the relevant comparisons as explicit hypotheses.
+There is no end-to-end Lean proof. The only input on general boards
+is finite stability from Paper~I~\cite{Density}. Section~\ref{sec:verification}
+describes the checks and the use of AI.
+
+\section{The odd squares}\label{sec:results}
+
+Two armies of queens are \emph{peaceable} if no queen attacks one of
+the other colour. We use the ordinary board with edges. Write $a(n)$
+for the largest possible size of the smaller army and $b(n)$ for the
+largest size of one army when the other has $a(n)$ queens. These are
+OEIS~A250000 and A308632~\cite{OEIS_A250000,OEIS_A308632}. We call
+$b(n)-a(n)$ the \emph{aggressor gap}. In counting optimal placements
+we require exactly $a(n)$ queens of each colour and label the cells
+and colours.
+
+Ainley's construction~\cite[Fig.~28(A)]{Ainley1977} occupies a fraction
+$\alpha=7/48$ of the square in each colour. On a finite board the value
+$a(49)=349<350$~\cite{Davies2026Shortfall} rules out the formula
+$\fl{\alpha n^2}$ in general. For even sides it holds from
+$n=19\,800\,000\,000$ by Paper~II~\cite{Even}. Here we show that on
+odd squares the shortfall tends to infinity linearly.
+
+\subsection{Three scales of the error}
+Put $X=\sqrt n$ and
+\begin{equation}\label{eq:targets}
+ T(n)=\alpha n^2-c_*n+b_*X,\qquad E(n)=T(n)-a(n),\qquad
+ D(n)=E(n)+\mathcal C .
+\end{equation}
+The constants are algebraic. In particular $c_*=1/(24t_*)$, where
+$t_*=6.68664678\ldots$ is the largest root of
+\begin{equation}\label{eq:sextic}
+ P(t)=t^6+134t^5-1101t^4+556t^3+3703t^2-1698t-27.
+\end{equation}
+We write $\beta=-b_*>0$ for the coefficient of the square-root
+\emph{loss}. See~\eqref{eq:constants} and~\eqref{eq:height}
+for $\beta$ and $\mathcal C$.
+
+\begin{theorem}[Sharp remainder]\label{thm:main}
+As $n$ tends to infinity through odd integers,
+\[
+  a(n)=T(n)+O(n^{1/7}).
+\]
+For odd $n\ge10^{168}$ we have $E(n)\le10^{49}n^{1/7}$ and at least
+five of $m=n,n+2,\ldots,n+10$ satisfy $E(m)>5\cdot10^{-19}n^{1/7}$.
+For each odd $r\bmod12$ and a sufficiently large absolute $H_0$,
+uniformly for $H_0\le H\le N^{1/7}$,
+\begin{equation}\label{eq:frequency}
+ \#\{N\le n\le 2N:n\equiv r\bmod12,\ E(n)\le H\}
+   \asymp \sqrt N\,H^{7/2}.
+\end{equation}
+In particular $E(n)/n^{1/7}$ has lower limit zero and positive finite
+upper limit in each class.
+\end{theorem}
+
+\begin{theorem}[Peaks]\label{thm:peaks}
+In each odd residue class modulo twelve,
+\[
+ \limsup (a(n)-T(n))=\mathcal C=0.621261654485482829522997\ldots,
+ \qquad
+ \min_{N\le n\le 2N}D(n)=N^{-1/5+o(1)}
+\]
+with the minimum restricted to that class. For every odd $n\ge4\cdot10^{28}$
+we have $D(n)\ge-5/\sqrt n$. If also $D(n)\le1/32$ there are exactly
+$16$ labelled optimal placements, one orbit under the symmetries of the
+board and colour exchange. Both armies are saturated.
+\end{theorem}
+
+The estimate from below for the minimum uses Schmidt's Subspace
+Theorem. The upper estimate and the counting formula in
+Section~\ref{sec:peaks} are elementary lattice estimates.
+At the coarser scale $n^{1/7}$ there is a second phenomenon.
+
+\begin{theorem}[Oscillating frequencies]\label{thm:oscillation}
+Let $P_j$ be the proportion of odd $n\in[2^j,2^{j+1})$ with
+$D(n)/n^{1/7}\le1/64$. Then
+\[
+ \limsup_{j\to\infty} P_j=0.0282378638641522\ldots,\qquad
+ \liminf_{j\to\infty} P_j<0.0282.
+\]
+The same holds in each odd residue modulo twelve, and with $E$ in
+place of $D$. The event has no natural density. The normalized errors
+do have a limiting distribution with logarithmic weights $1/n$.
+\end{theorem}
+
+\subsection{Exact values}
+\begin{theorem}[Computation and surplus]\label{thm:solver}
+For odd $n\ge10^{168}$, an integer program in nine cuts and four
+parity offsets gives $a(n)$ exactly. One can compute the value and
+a compact optimal placement in time polynomial in $\log n$.
+Every optimal placement meets every row and column and
+$b(n)-a(n)\le2$. In each odd residue modulo twelve all three gaps
+$0,1,2$ occur infinitely often.
+\end{theorem}
+
+Together with the even result~\cite{Even}, this proves the eventual
+form of Kamenetsky's conjecture~\cite[comment of 14 October 2019]{OEIS_A308632}.
+The threshold in Theorem~\ref{thm:solver} is uniform. A test on individual
+sides works much earlier. For example, the two searches give
+\[
+ a(10^{30}+1)=145833333333333333333333333333618768675388983831390752694998 .
+\]
+Section~\ref{sec:solver} also gives the calculation at $10^{210}+1$.
+
+\paragraph{How the scales arise.}
+Every occupied line has a single colour. Near the optimum the
+changes of colour on the four line families are confined to eight
+short windows. The linear parts of the two counts are
+$ng/12$ and $-ng/12$ for a single imbalance $g$. On an odd board
+$g$ is a half-integer. To reduce the larger loss one must move switches
+through distances of order $\sqrt n$, where their quadratic effects
+are of order $n$. Four switches meet at the centre. One splits into
+three, as shown in Figure~\ref{fig:switches}. There $v$ indexes
+difference diagonals relative to the new central axis crossing,
+and $e$ measures how far that crossing lies beyond the sum cut.
+
+\input{figures/switches}
+
+A weighted count forces the vector of displacements close to a single
+ray. A loss of $H$ permits motion of order $\sqrt H$ across the ray,
+but only $H/\sqrt n$ in a certain linear form. There are six independent
+coefficients in the sextic field, so its values on integer changes
+of size $\sqrt H$ have spacing at least of order $H^{-5/2}$.
+Equating the two lengths gives $H=n^{1/7}$. At the very top, exact
+balance selects a single side per lattice point. The five transverse
+directions then give an exponent $1/5$ for the closest approach.
+
+Sections~\ref{sec:switches}--\ref{sec:inverse} force the switches
+near the ray even when lines change colour arbitrarily often.
+Sections~\ref{sec:program}--\ref{sec:solver} reduce the problem to
+integer cuts, prove the seventh-root bound and give the algorithm.
+Sections~\ref{sec:peaks} and~\ref{sec:law} use the same six-dimensional
+projection to study peaks and typical errors respectively.
+
+\paragraph{Earlier work.}
+Bosch~\cite{Bosch1999} gave an integer programming formulation.
+Jubin rediscovered the construction~\cite{OEIS_A250000}. Yao and
+Zeilberger~\cite{YaoZeilberger2022} studied pentagonal regions,
+and Clinch, Drescher, Huynh and Saffidine~\cite{CDHS2025} gave bounds
+and algorithms for ordinary and toroidal boards. The density $7/48$
+was established in Paper~I~\cite{Density} and independently by
+Nazarov~\cite{Nazarov2026}. We use the stability estimate of Paper~I
+only in Section~\ref{sec:switches}. Its certificates are archived
+separately~\cite{DensityCode}.
+
+\section{An identity for irregular switches}\label{sec:switches}
+
+Use zero-based column and row indices $x,y$, with centres
+$x+\tfrac12,y+\tfrac12$. Each line of occupied cells is monochromatic,
+since two successive queens of different colours on a line would
+attack one another. A \emph{completion} assigns a bit to each line,
+white being one, respecting its occupants. All cells with four equal
+bits, called \emph{agreements}, may be filled simultaneously. Thus
+$a(n)=\max\min(W,B)$ over completions, where $W,B$ are the two
+agreement counts. Call the row and column families the \emph{axes}
+and each family of parallel diagonals a \emph{pencil}.
+
+\subsection{Eight windows}
+A switch word $f$ on $\ZZ$ is one far to the left and zero far to
+the right. Its changes may have either direction. For a line with
+index $i$ and centre $i+o$, a change from $k-1$ to $k$ occurs at
+$k+o-1/2$. In Table~\ref{tab:windows} we require all changes to
+be within $n/46$ of the specified anchor, or $n/30$ for $M$.
+The white tests in this orientation are
+\begin{equation}\label{eq:words}
+ H(y),\qquad A(x)-B_1(x)+C(x),\qquad S(x+y),\qquad
+ L(y-x)-M(y-x)+R(y-x).
+\end{equation}
+Within each family the windows are disjoint. This convention has
+white rows in the first half and white columns in the first and
+third quarters in the reference pattern.
+
+\begin{table}[!htb]
+\centering
+\caption{The eight words. Each displacement measures a packed cut
+from its anchor, in cell units. The two integer diagonal indices have
+different centre offsets.}\label{tab:windows}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Word & $H$ & $A$ & $B_1$ & $C$ & $S$ & $L$ & $M$ & $R$\\
+\midrule
+Index & $y$ & $x$ & $x$ & $x$ & $x+y$ & $y-x$ & $y-x$ & $y-x$\\
+Offset $o$ & $1/2$ & $1/2$ & $1/2$ & $1/2$ & $1$ & $0$ & $0$ & $0$\\
+Anchor & $n/2$ & $n/4$ & $n/2$ & $3n/4$ & $n$ & $-n/3$ & $0$ & $n/3$\\
+Displacement & $h$ & $a$ & $b$ & $c$ & $s$ & $l$ & $m$ & $r$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{lemma}[Entry]\label{lem:entry}
+Suppose $X=\sqrt n\ge2\cdot10^{14}$ and each army has at least
+$\alpha n^2-n/160$ queens. After symmetry, any completion has the
+form~\eqref{eq:words} on choosing the exterior diagonal bits to
+preserve all agreements. The total axis error is at most $100X$
+and the total relevant pencil error at most $6000X$, measured in
+lines from the reference at the centres. If we change the label of
+one vacant axis line, the same orientation works.
+\end{lemma}
+
+We first give the exact identity that lets us prove this lemma using
+only the finite stability theorem of Paper~I.
+
+\subsection{Mass and moments}
+Write $[P]$ for an indicator and $u_+=\max(u,0)$. The \emph{packed}
+cut of $f$ is the unique integer $k$ with
+$\sum_i(f(i)-[i<k])=0$. Use the same capital letter for a word and
+its cut, distinguished by the argument of the word. The centred
+threshold is $\bar k=k+o-1/2$. Set
+\begin{align}
+ g&=h+3a-2b+3c+s+2l-3m+2r \notag\\
+  &=H+3A-2B_1+3C+S+2L-3M+2R-7n/2,\label{eq:g}\\
+ Z&=-(h^2+a^2+b^2+c^2)/2-s^2/4,\notag\\
+ w&=Z-l^2/4-r^2/2+ha+cs-am+hr-bl+sl/2,\label{eq:wz}\\
+ z&=Z-l^2/2-r^2/4+hc+as-cm+hl-br+sr/2.\notag
+\end{align}
+The imbalance $g$ belongs to $\ZZ-7n/2$. For an axis word let $M_i$
+be the sum over disagreements with the packed step of the distance
+of the centre from its threshold. Put $M_{\rm ax}=M_H+M_A+M_{B_1}+M_C$.
+For $i=S,L,R$ pack the two index parities separately. Take thresholds
+midway between consecutive centres of each class. They are the
+overall threshold minus $\eta_i$ on even indices and plus $\eta_i$
+on odd indices. Now $M_i$ is the sum of distances from the appropriate
+class threshold over disagreements with these steps. Write
+\[
+ P_i=\eta_i^2+2M_i,\qquad
+ \Pi_-=\sum_{\rho<0}(-\rho)(1-M(\rho)),\qquad
+ \Pi_+=\sum_{\rho>0}\rho M(\rho).
+\]
+Let $W_c,B_c$ count agreements on the entire integer plane for
+\[
+ H(y),\qquad 1-B_1(x),\qquad S(x+y),\qquad 1-M(y-x).
+\]
+
+\begin{lemma}[Switch identity]\label{lem:expansion}
+For arbitrary words in the windows, put $T_0=\alpha n^2+1/2-M_{\rm ax}$.
+Then
+\begin{equation}\label{eq:expansion}
+\begin{aligned}
+ W&=T_0+ng/12+w-(P_S+P_L+2P_R)/4+\eta_S\eta_L/2-\Pi_-+W_c,\\
+ B&=T_0-ng/12+z-(P_S+P_R+2P_L)/4+\eta_S\eta_R/2-\Pi_++B_c .
+\end{aligned}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+First suppose all words are steps. From the white rectangle
+$0\le x<A$, $0\le y<H$ remove $y-x<M$ and $y-x\ge R$.
+The sum condition holds throughout and $y-x\ge L$. The two removed
+parts have sizes
+\[
+ \sum_{x=0}^{A-1}(x+M)_+=A^2/2+Am+\Pi_-,
+ \qquad
+ (H-R)(H-R+1)/2=(H-\bar R)^2/2-1/8.
+\]
+In $B_1\le x<C$, $0\le y<H$ we have $y-x<R$.
+The contribution from $y-x\ge M$ is $W_c$. The part $y-x<L$
+contributes
+\[
+ \sum_{x=B_1}^{C-1}\min(x+L,S-x)=
+ \frac{C^2-B_1^2}{2}+(C-B_1)\bar L
+ -\frac{(2C+\bar L-\bar S)^2}{4}+\frac{[L\equiv S\bmod2]}4 .
+\]
+Indeed the sum of $(2x+L-S)_+$ is $\fl{(2C-1+L-S)^2/4}$.
+The orders used here are
+\begin{gather*}
+ H+A<\bar S,\quad \bar L<-A,\quad 0<A+m<H,\quad 0<H-\bar R<A,\\
+ H-B_1<\bar R,\quad 0<B_1+m,\quad H-m<C,\\
+ 0<B_1+\bar L,\quad C+\bar L<H,\quad C<\bar S,\quad
+ 2B_1<\bar S-\bar L<2C .
+\end{gather*}
+In particular both coordinates of a central white cell centre lie
+between $2n/5$ and $3n/5$. A half turn followed by exchanging colours
+gives black, with displacements $(-h,-c,-b,-a,-s,-r,-m,-l)$.
+The sum cut becomes $2n-1-S$ and the difference cuts become one
+minus the old cuts in reverse order. All orders and containment
+bounds are affine and are checked at the $256$ window vertices
+in \texttt{margins.py}. Substitution gives the polynomial parts
+$\alpha n^2+ng/12+w$ for white and $\alpha n^2-ng/12+z$ for
+black. The check uses the $45$ pair sums, including repeats,
+of the nine unit vectors for $n$ and the displacements. This determines
+both homogeneous quadratics.
+
+For a general word take the signed measure with weights
+$f(k-1)-f(k)$ on the steps $[i<k]$. Their sum is one and their
+weighted sum of bits is $f(i)$. Take the product over the eight
+words. Each agreement test is affine in each word separately, so
+the signed average of the step counts is exact. This applies to
+$W_c,B_c$ by the uniform containment just proved.
+
+Write $\EE$ for this signed average and $U=k+o-1/2$ for a random
+step threshold. A move by one adds one unit of mass, so
+$\mu=\EE U$ is the packed threshold. The increment of its square
+on crossing $i+o$ is $2(i+o)$. Thus
+\[
+ \EE U^2-\mu^2=2\sum_i(i+o-\mu)(f(i)-[i+o<\mu]).
+\]
+The sum is the moment about the overall step. On class $j\bmod2$
+the step threshold is $U_j=U-(-1)^{k-j}/2$. The same mass calculation
+gives $\EE U_j=\mu-(-1)^j\eta$, with
+$\eta=\EE((-1)^k)/2$. A step of length two changes the square by
+four times the crossed centre. Averaging the two identities gives
+$\EE U^2+1/4=\mu^2+\eta^2+2M_i$. Also
+$\EE[L\equiv S\bmod2]/4=1/8+\eta_L\eta_S/2$ by independence.
+For black both parity signs change. Cross terms factor, the two
+$\Pi$ terms are linear in the middle word and the constants sum to
+$1/8+1/8+1/4=1/2$. This proves~\eqref{eq:expansion}.
+\end{proof}
+
+\subsection{The common excess of two colours}\label{subsec:translation}
+Translate the centres by the packed cuts $B_1,H$, using half-integers
+$x',y'$ with $t=x'+y'$, $v=y'-x'$. Now $t,v$ have opposite parities.
+Write
+\[
+ u=b-h,\quad e=h+b-s,\quad \delta=m+u,\quad
+ D_v=1-M(v-u),\qquad D^0_v=[v>0]+\tfrac12[v=0].
+\]
+Here $v=\rho+u$ for the raw difference $\rho$. Direct summation gives
+\begin{equation}\label{eq:translate}
+ \sum_v(D_v-D^0_v)=-\delta,\qquad
+ \Pi_-+\Pi_+=\frac{m^2-\delta^2}{2}-\sum_v v(D_v-D^0_v).
+\end{equation}
+Before translation the mass is $-m$ and the first moment is
+$-\Pi_--\Pi_+$. The reference change has mass $-u$ and
+$\sum_\rho \rho(D^0_\rho-D^0_{\rho+u})=u^2/2$, by summing
+consecutive integers with half weights at the ends.
+
+The packed central tests are $y'<0$, $x'>0$, $t<-f_j$, where
+$j=v\bmod2$ and $\{f_0,f_1\}=\{e+\sigma,e-\sigma\}$ with
+$\sigma=|\eta_S|$. In particular $f_j\equiv j\bmod2$.
+At fixed $v$ the lengths satisfying a pair of tests are
+\begin{equation}\label{eq:pairs}
+\begin{array}{c|cc}
+  &\text{white}&\text{black}\\ \hline
+ \text{row and column} & r_-=(-v)_+ & r_+=v_+\\
+ \text{sum and column} & s_-=(-(v+f_j)/2)_+ & s_+=((v+f_j)/2)_+
+\end{array}
+\end{equation}
+These are exact lattice counts. For the actual words add the
+\emph{same} excess $U_v\ge0$ to both entries of the first row
+and $V_v\ge0$ to both entries of the second. Indeed
+$ab-(1-a)(1-b)=a+b-1$ and the relevant changes have zero mass,
+since $2x'+v$ runs through its whole parity class. One entry in
+each reference row is zero.
+
+Two useful exact sums are
+\begin{equation}\label{eq:sums}
+ \sum_v U_v=M_H+M_{B_1},\qquad
+ \sum_v V_v=M_S/2+2M_{B_1}.
+\end{equation}
+Start with packed tests and use the white counts. Moving a white
+column left through distance $d$ gains $d$ row indices and $d$ sum
+indices on each parity. The total distance moved is $M_{B_1}$.
+With this column word $C_0$ fixed, moving a white row from $y'$ to
+$y'+1$ gains $\sum_v(C_0(y'+1-v)-C_0(y'-v))=1$. A sum move by two
+gives the same telescoping sum with argument $(t-v)/2$ on the
+corresponding class. Pair all missing bits of the packed steps
+with the added ones. Their total numbers of moves are $M_H,M_S/2$.
+All differences summed here have finite support.
+
+\subsection{Entering the windows at price one half}
+
+\begin{proof}[Proof of Lemma~\ref{lem:entry}]
+Pad to $N=12\ce{n/12}$ and extend the completion, leaving every
+old queen in place. Write $m'$ for the smaller army and
+$L_0=\alpha-m'/N^2+55/(128N^2)$. Paper~I~\cite[Theorem~1.4(i)]{Density}
+gives the following input when $L_0\le1/45\,158\,400\,000$.
+There is an orientation with a number $d_a$ of axis errors and
+$d_p$ of pencil errors satisfying
+\[
+ d_a^2\le1500N^2L_0,\qquad d_a+d_p\le2608N\sqrt{L_0}+84 .
+\]
+It counts all sums and the differences in the middle three quarters
+of their range. In our transposed convention the reference at the
+centres has white tests
+\[
+ y+\tfrac12<n/2,\quad x+\tfrac12\in[0,n/4)\cup[n/2,3n/4),
+ \quad x+y+1<n,\quad \rho<-n/3\ \text{or}\ 0<\rho<n/3.
+\]
+Only $|\rho|<3n/4$ counts for the difference error.
+Here $N^2 L_0\le n/160+\alpha(22n+121)+55/128\le4n$, so the
+hypothesis holds. Restricting the orientation to the small board
+moves the origin by at most $11$ on each axis. The four axis
+cuts move by at most $23$ and the four pencil cuts and two range
+ends by at most $35$ each, including the change to cell centres.
+Allowing $500$ extra errors covers these changes, ties and one
+vacant axis change. This gives the asserted $100X,6000X$ bounds,
+also with room for the four axis cut cells and the pencil cut cells.
+
+Restore incorrect lines away from the switches one by one. First
+restore axes, then set exterior pencil bits to their reference values,
+then restore interior pencil lines. We give the minimum margins for
+the first and last stages in Table~\ref{tab:margins}. A margin is the
+length eligible in the reference colour less that in the opposite
+colour, testing the other three lines only. In the axis test assign
+the unmeasured difference tails the most adverse colour at each cell.
+\begin{table}[!htb]
+\centering
+\caption{Reference margins on the unit square outside the excluded
+neighbourhoods. Endpoints at the stated distances are included.}
+\label{tab:margins}
+\begin{tabular}{@{}lllr@{}}
+\toprule
+Line & Range & Minimum distance from switches & Margin $\times192$\\
+\midrule
+Row & $[0,1]$ & $1/48$ & 8\\
+Column & $[0,1]$ & $1/48$ & 4\\
+Sum & $[2/3,4/3]$ & $1/48$ & 4\\
+Difference & $[-5/8,5/8]$ & $1/48$ from $\pm1/3$, $1/32$ from $0$ & 3\\
+\bottomrule
+\end{tabular}
+\end{table}
+The check in \texttt{margins.py} uses all $354$ endpoints on the
+mesh $1/96$ in the indicated sets. For axes the crossing endpoints
+have slopes $0,\pm1$ and intercepts in twelfths. For a pencil they
+have slopes $0,1/2,1$ or $0,-1/2,-1$ and intercepts in twenty-fourths.
+Their order is fixed between mesh points, so each eligible length
+is affine there. At the mesh points all endpoints lie on the grid
+$1/192$. Testing the $192$ crossing midpoints therefore integrates
+the sections exactly.
+
+There are fewer than $16$ section boundaries, including the endpoints.
+Rounding lengths to counts and allowing cells on boundaries costs
+at most $64$. Each changed crossing line costs at most two.
+Thus each restoration in the first or last stage gains in $(W+B)/2$
+at least
+\[
+     (3n/192-64-2(100X+6000X))/2\ge n/130.
+\]
+Errors can only decrease. The intervening exterior stage preserves
+every then existing agreement. With axes restored, the least possible
+black sum exceeds $2n/3$, the greatest white sum is below $4n/3$,
+and the row forces the reference colour for $|\rho|>5n/8$.
+This follows by moving the axis cuts by $n/48$ in either direction.
+All remaining changes are in the windows since
+$n/48+1<n/46$ and $n/32+1<n/30$.
+
+Suppose there were $j$ restorations with the stated gain. Both
+final counts are at least $\alpha n^2-n/160-jn$. For the resulting
+words, the sum of the absolute axis displacements is at most $100X$
+and each pencil displacement is bounded by $6000X$, by signed mass.
+The white central contribution satisfies
+\[
+ W_c-\Pi_-\le M_H+M_{B_1}+
+       \sum_\rho\big((-\rho-u)_+-(-\rho)_+\big)(1-M(\rho)).
+\]
+This uses only the first row of~\eqref{eq:pairs} and~\eqref{eq:sums}.
+At most $6000X+|u|+1$ nonzero summands matter, each bounded above
+by $|u|$. The black bound is the reflected one. The phase terms
+in~\eqref{eq:expansion} are nonpositive in each colour, and the six
+cross terms in either quadratic total at most $6(6000X)^2$.
+Comparing both counts now gives $|g|\le12(5\cdot10^8+j)$.
+
+Adding instead, at most one colour contributes on each $v$. Hence
+\[
+ W_c+B_c\le M_H+M_{B_1}-\sum_v v(D_v-D^0_v).
+\]
+Use~\eqref{eq:translate} and write
+\[
+ \mathbf x=(h,a,b,c,s,l,r),\qquad
+ m_0=m+g/3,\qquad\delta_0=m_0+u .
+\]
+The latter two depend only on $\mathbf x$. For any $p$ with $q=1-p$
+define
+\begin{equation}\label{eq:form}
+ \begin{aligned}
+ Q_p(\mathbf x)&=-p\,w|_{m=m_0}-q\,z|_{m=m_0}
+                        -p(\delta_0^2-m_0^2)/2,\\
+ \ell_p(\mathbf x)&=p(h+a-b)+qc .
+ \end{aligned}
+\end{equation}
+Since $\delta^2-m^2=2um+u^2$, replacing $m_0$ by $m$ in $-Q_p$
+adds $g\ell_p/3$. With $p=1/2$ we obtain
+\[
+ (W+B)/2\le\alpha n^2+1/2-Q_{1/2}(\mathbf x)+g\ell_{1/2}(\mathbf x)/3 .
+\]
+The leading minors of $Q_{1/2}$ are
+$5/12,59/144,1/6,61/576,7/768,65/36864,1/24576$
+(\texttt{ray.py}). Thus if $j\ge1$,
+\[
+ jn/130-n/160\le1/2+200X(5\cdot10^8+j)<jn/130-n/160,
+\]
+using $|\ell_{1/2}|\le50X$ and $X\ge2\cdot10^{14}$. This is
+impossible. Only the harmless exterior choices remain. The same
+argument in the original orientation applies to a change on a
+vacant axis.
+\end{proof}
+
+\section{A weighted bound at the centre}\label{sec:central}
+
+The two pair counts in~\eqref{eq:pairs} share a column word. Charging
+their excesses separately at full price would spend the column moment
+three times by~\eqref{eq:sums}. We choose weights depending on the
+difference section, then verify a one-dimensional integral for the
+remaining column cost.
+
+Use any parameters
+\[
+ 10^8p\in[42522410,42522411],\qquad
+ 10^8\theta\in[7112933,7112934].
+\]
+For the rest of this section put
+\begin{equation}\label{eq:central-params}
+\begin{gathered}
+ q=1-p,\quad d=q-p,\quad \lambda=\theta e_+,\qquad
+ K=\frac{qd}{2(2p-q)},\qquad
+ P_0=\frac14-\frac{p^2}{4(1+q)}-\frac{q^2}{4(1+p)},\\
+ f^+=e+\sigma,\quad f^-=e-\sigma,\qquad
+ \Phi_0=\frac{\lambda^2}{2p}+K(e-\lambda/d)_+^2 .
+\end{gathered}
+\end{equation}
+Use $z_c$ for the number of central column labels differing from
+their step and $M_b=M_{B_1}$. Let
+\begin{equation}\label{eq:central-J}
+ J_c=pW_c+qB_c+\sum_v(pv+\lambda)(D_v-D^0_v)-\Phi_0.
+\end{equation}
+
+\begin{lemma}[Central bound]\label{lem:central}
+For the arbitrary words of Section~\ref{subsec:translation},
+\begin{align}
+ J_c&\le 0.86M_H+0.999M_b+13z_c+M_S/2+(K+0.007)\sigma^2+40
+       \label{eq:fine}\\
+ &\le M_H+M_b+M_S/2+P_0\sigma^2+169040.\label{eq:rough}
+\end{align}
+In addition, let $\mathcal L$ be the sum of the losses from using
+the actual bit $D_v$ instead of the better of the two alternatives
+\begin{equation}\label{eq:central-comparison}
+ p\min(r_-,s_-)+pv+\lambda\quad (D_v=1),\qquad
+ q\min(r_+,s_+)\quad(D_v=0),
+\end{equation}
+using the reference lengths~\eqref{eq:pairs}. Then
+\begin{equation}\label{eq:second}
+ J_c\le K\sigma^2+40+q(M_H+3M_b+M_S/2)-\mathcal L .
+\end{equation}
+\end{lemma}
+
+\subsection{The reference contribution}
+For $f=f_{v\bmod2}$ let $H(v,f)$ denote the maximum in
+\eqref{eq:central-comparison} less $(pv+\lambda)D^0_v$.
+Use the same expression for real $v$ with $f$ fixed. Write
+$i_0=\lambda/p$, $j_0=\lambda/d$. We claim
+\begin{align}
+ \Phi(f):=\int_{\RR} H(v,f)\,dv
+ &=\frac{\lambda^2}{2p}+\frac p2\{(i_0-f)_+^2-(-f)_+^2\}
+                  +K(f-j_0)_+^2,\label{eq:Phi}\\
+ \sum_v H(v,f_{v\bmod2})&\le \tfrac12(\Phi(f^+)+\Phi(f^-))+40
+                 \le\Phi_0+K\sigma^2+40 .\label{eq:sumPhi}
+\end{align}
+For $v=-t<0$ the integrand is
+$(\lambda-p\min(t,(t+f)_+/2))_+$. If $f\ge i_0$ this is a triangle
+of area $\lambda i_0/2$. If $0\le f<i_0$, the slope changes from
+$-p$ to $-p/2$ at $f$, adding $p(i_0-f)^2/2$. For $f<0$ a plateau
+of width $-f$ precedes a triangle of width $2i_0$. For $v>0$ the
+integrand is $(dv-\lambda-q\min(v,(v-f)_+/2))_+$. It is zero unless
+$f>j_0$, in which case the triangle of height $d(f-j_0)$ with
+slopes $d,d-q/2$ gives the last term of~\eqref{eq:Phi}.
+
+Compare each parity sum with half the integral on intervals of
+width two centred at the samples. Affine intervals are exact. There
+are at most six breaks away from zero, slopes have magnitude at
+most one, and at zero the value is the mean of the two one-sided
+limits. Even allowing both sides of each break, an error of $20$
+per parity suffices. For $e\le0$ we have $\lambda=0$, $f^-\le0$
+and $f^+\le\sigma$. For $e>0$ we have $0<i_0<j_0<e$, and the
+braced term times $p/2$ is at most $K(j_0-f)_+^2$. For
+$0\le f<i_0$ use $(i_0-f)j_0\le(j_0-f)i_0$. For $f<0$ compare
+the constant and linear terms in $-f$ using
+$2Ki_0^{-2}j_0^2\ge p$, $2Kj_0\ge pi_0$. The latter two inequalities
+follow directly from the parameter ranges. Average the resulting
+squares to obtain~\eqref{eq:sumPhi}. Either colour at the actual
+lengths gains at most $q(U_v+V_v)$. Thus~\eqref{eq:second} follows
+from~\eqref{eq:sums}.
+
+\subsection{Sharing the two excesses}
+For real $v$ use
+\begin{equation}\label{eq:weights}
+ b_f(v)=
+ \begin{cases}
+ \min\{p,\lambda/(r_--s_-)\},&r_->s_-,\\
+ \min\{q,(dv-\lambda)_+/(r_+-s_+)\},&r_+>s_+,\\
+ 0,&\text{otherwise},
+ \end{cases}
+ \quad
+ a_0(v)=q-[v>\max(f^+,0)]b_{f^-}(v).
+\end{equation}
+The row weight $a_0$ is common to both sum parities. On section $v$
+the contribution to $J_c+\Phi_0$ is at most
+\begin{equation}\label{eq:section}
+ H(v,f)+a_0(v)U_v+b_f(v)V_v .
+\end{equation}
+Indeed for $v>\max(f^+,0)$ the gap
+$r_+-s_+=\min(v,(v-f)/2)$ is positive and decreases weakly in
+$f$, so $b_f\ge b_{f^-}$. Hence $a_0+b_f\ge q$ everywhere.
+At equal reference lengths split the chosen price between the
+tests within these capacities. If $r_-<s_-$ use the row test
+alone. Its capacity is at least $p$, since in the subtracted range
+$v<-f\le-f^-$ gives $b_{f^-}\le d$. If $r_+<s_+$ we have
+$a_0=q$. When $r_->s_-$ place $b_f$ of the white price on the
+sum and $p-b_f$ on the row. This either uses only the sum or gives
+reference value $pr_-+pv+\lambda-b_f(r_--s_-)=0$ before the
+subtraction of $(pv+\lambda)D_v^0$. Similarly for $r_+>s_+$,
+either the black price goes entirely to the sum or
+$q r_+-b_f(r_+-s_+)\le pv+\lambda$. These bounds give~\eqref{eq:section}.
+
+For a weight $a$ put $A(a)=a(-\infty)+\operatorname{Var}_+(a)$,
+where positive variation is the supremum of the sums of positive
+increments along increasing finite lists. We have
+\[
+ A(b_f)\le1,\qquad A(a_0)\le2q-2d=2p<0.86 .
+\]
+On $v=-t<0$ the denominator in the first branch is
+$\min(t,(t+f)/2)$ where positive. The branch rises to at most
+$p$ before dropping to zero. On $v>\max(f,0)$ the uncapped
+positive formulas are $d-\lambda/v$ and
+$2d+2(df-\lambda)/(v-f)$, agreeing at a change of denominator.
+If $f>\lambda/d$ the weight jumps to $q$ and decreases to $2d$.
+Otherwise it increases weakly to $2d$. This proves both bounds,
+since the term subtracted in $a_0$ has downward variation at most
+$q-2d$. Each total variation is at most two.
+
+Repeat the moves proving~\eqref{eq:sums}, now with the weights in
+\eqref{eq:section}. For a row move by one the gain is
+\[
+ \sum_v a_0(v)(C_0(y'+1-v)-C_0(y'-v))
+ =a_0(-\infty)+\sum_v(a_0(v+1)-a_0(v))C_0(y'-v)
+ \le A(a_0).
+\]
+The boundary term uses the right tail of $C_0$. On either sum
+parity, moving by two gives the same comparison on a lattice of
+spacing two with weight $b_f$. Thus replacing packed rows and
+sums by the actual words costs at most $0.86M_H+M_S/2$.
+
+\subsection{The remaining column cost}
+For $\epsilon=\pm1$ put
+\[
+ T_c(x)=a_0(x)+b_{f^+}(2x-f^+)+b_{f^-}(2x-f^-)-0.999,\qquad
+ G_\epsilon(u)=\int_0^u T_c(\epsilon t)\,dt .
+\]
+We will verify
+\begin{equation}\label{eq:integral}
+ \sum_{\epsilon=\pm1}\int_0^\infty (G_\epsilon(u))_+\,du
+       \le 0.007\sigma^2.
+\end{equation}
+With the other tests packed the excesses are linear in the column
+edits. Subtract the virtual tests at column zero, $[v<0]$ for the
+row and $[v<-f]$ for the sum. They cost zero by mass preservation.
+A column edit at $x'=-\epsilon u$ has sign $\epsilon$. Its
+coefficient including that sign is the sum of $a_0(v)$ between
+$0$ and $\epsilon u$, and of each $b_f(v)$ on its parity between
+$-f$ and $2\epsilon u-f$, with the endpoints taken according to
+the tests. Replacing each sum by the corresponding integral divided
+by the spacing gives $0.999u+G_\epsilon(u)$. The error is at most
+$12$ per edit. For each weight the error against the mean on successive
+mesh intervals is bounded by total variation, with at most two
+additional units for the ends.
+
+Since $|T_c|\le2$, the value $G_\epsilon(u)$ is bounded above by
+one plus the integral of its positive part over the unit interval
+centred at $u$. These intervals are disjoint up to endpoints for
+each sign. Thus~\eqref{eq:integral} bounds the column cost by
+$0.999M_b+13z_c+0.007\sigma^2$. This proves~\eqref{eq:fine}.
+There are $z_c/2$ edits on each side. Filling the nearest
+half-integers first gives $M_b\ge z_c^2/4$, whence
+$13z_c-M_b/1000\le169000$. The price box gives
+$P_0-K>0.0074$ (\texttt{rigidity.py}). This gives~\eqref{eq:rough}.
+
+\paragraph{Finite check of~\eqref{eq:integral}.}
+Both sides scale quadratically. Normalize $|e|+\sigma=1$, possible
+since $f_0,f_1$ have opposite parities. The two parameter intervals
+are
+\[
+  (f^+,f^-)=(1,1-2\sigma)\quad\text{or}\quad (2\sigma-1,-1),
+   \qquad 0\le\sigma\le1 .
+\]
+For $x\ge4$ the two sum weights are $2d+(df-\lambda)/(x-f)$ and
+the subtraction in $a_0$ is $2d+2(df^--\lambda)/(x-f^-)$.
+The caps are inactive. Thus
+\[
+ T_c(x)\le-p+0.001+2d+(2d+\theta)/3<0.
+\]
+For $x\le-4$ the upper bound is $-p+0.001+2\theta/3<0$.
+It suffices to verify the area up to $4$ in both directions and
+$G_\epsilon(4)\le0$.
+
+Here is the complete subdivision rule in \texttt{integral.py}. On
+$k/n'\le\sigma\le(k+1)/n'$ take horizontal mesh $1/m'$ with
+$m'=2n'$. Enclose $f^\pm,\lambda$ by their endpoint ranges. For
+$v=2x-f$ the white denominator where positive is $\min(-v,f-x)$
+and the black one is $\min(v,x-f)$. For each possible branch use
+the upper numerator and lower denominator, rounded up in units of
+$10^{-8}$. Use zero for a zero numerator and the upper cap for a
+positive numerator with nonpositive denominator bound. Take the
+larger bound. If the interval is to the right of $\max(f^+,0)$,
+subtract a lower bound for $b_{f^-}(x)$ using the lower numerator,
+upper denominator $\min(x,(x-f^-)/2)$ at the appropriate endpoints,
+lower cap and downward division. Single endpoints do not affect
+the integrals.
+
+Add the upper slopes on consecutive intervals, giving prefix bounds
+for $G_\epsilon$ in units $10^{-8}/m'$. The chord of the two bounds
+dominates $G_\epsilon$ throughout each mesh interval. By convexity
+of the positive part, sum the positive parts of both endpoint bounds
+over all intervals in both directions. This integer must be at most
+$2\cdot700000(2k)^2$, precisely the trapezoid comparison at the
+least $\sigma$. If either this or the terminal test fails, bisect
+the parameter interval and double $m'$. Starting at $n'=75$, the
+two cases close in $172$ and $105$ intervals with largest denominators
+$1200$ and $150$. This completes the proof of Lemma~\ref{lem:central}.
+
+\section{From a high score to a ray}\label{sec:inverse}
+
+We now choose a price, common to the whole board, for the white
+agreements. A one-parameter family of square completions gives more
+information than the single price that determines the leading loss.
+In particular it controls the distance \emph{along} the ray.
+
+\subsection{The sextic and the square completion}
+Use the root $t_*$ of~\eqref{eq:sextic} in
+$[t_-,t_+]$, where
+\[
+ t_-=6.686646783415117158328016374,\qquad t_+=t_-+10^{-27}.
+\]
+The signs at the endpoints are opposite and the derivative is positive
+there and throughout the interval. Section~\ref{sec:spacing} isolates
+all six roots. For $|t-t_*|\le10^{-9}$ set
+\begin{equation}\label{eq:constants}
+\begin{aligned}
+ D_1(t)&=7t^6+450t^5-2357t^4+2312t^3+1345t^2-186t-3,\\
+ J_1(t)&=21t^5+5t^4-192t^3-232t^2+171t+3,\\
+ p&=(t-1)/(2t),\qquad q=1-p,\quad d=q-p=1/t,\\
+ \theta(t)&=\frac{(t-1)J_1(t)}{tD_1(t)},\qquad
+ \mu(t)=\frac{P(t)}{2D_1(t)},\qquad c(t)=\frac1{24t},\\
+ \kappa(t)&=-\frac{(t^2-1)(t^4-46t^3+120t^2-26t-1)}{2D_1(t)},\\
+ \xi^2&=\frac{D_1(t_*)}{12t_*^2P'(t_*)},\qquad
+ \xi>0,\qquad c_*=c(t_*),\qquad\beta=\xi\kappa(t_*).
+\end{aligned}
+\end{equation}
+A star denotes evaluation at $t_*$. In particular $\mu_*=0$,
+$c'_*+\mu'_*\xi^2=0$ and $\xi^2\,2t_*^2\mu'_*=1/12$.
+The bounds used below are
+\begin{gather}
+ 0.00623132461101616<c_*<0.00623132461101617,\notag\\
+ 0.00796968773616192<\beta<0.00796968773616193,\notag\\
+ 0.1488<\xi<0.149,\quad 0.05<\kappa_*<0.054,\quad
+ \mu'_* >0.042,\quad 16\mu'_*\xi-\kappa_*>1/25,\label{eq:bounds}\\
+ |c''|\le1,\qquad|\mu''|\le10,\qquad|\kappa'|\le10.\notag
+\end{gather}
+The parameters $p,\theta$ belong to the box of Section~\ref{sec:central}.
+These are rational Horner interval tests in \texttt{ray.py} and
+\texttt{rigidity.py}, using the quotient rule on
+$[t_--10^{-9},t_++10^{-9}]$ for the derivative bounds.
+
+Define a seven-vector $\mathbf R(t)$ in the order of $\mathbf x$ in
+\eqref{eq:form}. The rows of the following matrix are the coefficients
+of $D_1(t)\mathbf R(t)$ in descending powers from $t^6$.
+\[
+ \begin{pmatrix}
+ 7&-154&-395&788&1169&150&3\\
+ -5&277&-702&910&-1645&45&0\\
+ -9&632&-1445&580&-671&-204&-3\\
+ -5&291&-466&-578&695&63&0\\
+ -9&28&517&-944&-847&132&3\\
+ 5&-392&995&-1960&3147&-224&-3\\
+ 5&-392&115&1208&443&-256&-3
+ \end{pmatrix}.
+\]
+We have $\|\mathbf R_*\|_\infty<2$. Put $y=e_+$, with $e=h+b-s$
+as before. Use $\lambda=\theta y$, $K,P_0,\Phi_0$ from
+\eqref{eq:central-params}. The identities are
+\begin{align}
+ e(\mathbf R)&=1,\qquad \ell_p(\mathbf R)-\theta=-6\kappa,\qquad
+ Q_p(\mathbf x)\ge\|\mathbf x\|_2^2/200,\label{eq:ray}\\
+ -Q_p(\mathbf x)+\lambda\delta_0+\Phi_0
+   &=-Q_p(\mathbf x-y\mathbf R)-\mu y^2.\label{eq:complete}
+\end{align}
+Here $\Phi_0=(\theta^2/(2p)+K(1-\theta/d)^2)y^2$.
+For positivity, $t(Q_p-I/200)$ is affine in $t$ as a matrix, so
+test the seven leading principal minors at the two outer endpoints.
+For~\eqref{eq:complete} only $y=e$ needs checking. Use the $28$
+pair sums of unit vectors. Clearing $t(t-3)D_1^2$ leaves polynomials
+of degree at most $14$, since $K=(t+1)/(2t(t-3))$. Testing the
+integers $7,\ldots,26$ suffices. These tests, including the linear
+and shift identities, are in \texttt{ray.py}.
+
+\subsection{Three price comparisons}
+In the rest of this section take odd $n$ and a placement satisfying
+\begin{equation}\label{eq:entry}
+ \text{both armies}\ \ge T(n)-h_0,\qquad h_0\ge0,\qquad
+ U=h_0+200000,\qquad X\ge10^9 U .
+\end{equation}
+By~\eqref{eq:bounds}, $T(n)-h_0\ge\alpha n^2-n/160$. Use
+Lemma~\ref{lem:entry} and if necessary turn by $180^\circ$ and
+exchange colours. Now $g$ is positive and half-integral.
+
+In~\eqref{eq:expansion} the phase part of $pW+qB$ is exactly
+\[
+ -P_0\sigma^2-\frac{1+q}4
+   \left(\eta_L-\frac{p\eta_S}{1+q}\right)^2
+ -\frac{1+p}4\left(\eta_R-\frac{q\eta_S}{1+p}\right)^2 .
+\]
+Bound $-p\Pi_--q\Pi_+$ by $-p(\Pi_-+\Pi_+)$ and use
+\eqref{eq:translate}. In the sum replace $pv$ by $pv+\lambda$,
+adding $\lambda\delta$ outside. Use~\eqref{eq:rough} to pay for
+$J_c$ from the moments and phases. Replacing $m$ by $m_0-g/3$
+as in~\eqref{eq:form} and using~\eqref{eq:complete} gives
+\begin{equation}\label{eq:weighted}
+ pW+qB\le \alpha n^2-\frac{gn}{12t}
+ -Q_p(\mathbf x-y\mathbf R)-\mu y^2
+ +\frac g3(\ell_p(\mathbf x)-\lambda)+169041 .
+\end{equation}
+At $t_*$, if $g\ge3/2$ then $\ell_p(\mathbf x)\le100X$ and
+$100X\le dn/48$ give
+$-gdn/12+50gX\le-dn/24-X$. This contradicts~\eqref{eq:entry}.
+Hence $g=1/2$. For $\mathbf z_t=\mathbf x-y\mathbf R(t)$,
+$|\ell_p(\mathbf z_t)|\le2\|\mathbf z_t\|_2$. Using~\eqref{eq:ray}
+and completing the remaining scalar square gives
+\begin{equation}\label{eq:price}
+ pW+qB\le\alpha n^2-c(t)n-\mu(t)y^2-\kappa(t)y
+                    +169053-\|\mathbf z_t\|_2^2/400 .
+\end{equation}
+
+Write $\Delta=y-\xi X$. The price at $t_*$ gives
+$\kappa_*\Delta\le h_0+169053$. If $\Delta<0$, take $t=t_*-16/X$.
+Expanding $c,\mu$ to first order and bounding the change in
+$\kappa$ costs at most $128+1280+160=1568$ by~\eqref{eq:bounds},
+since $y\le X$. The difference from $T(n)$ before this error and
+the constant in~\eqref{eq:price} is
+\[
+ \frac{16\mu'_*}{X}(y^2-\xi^2 X^2)-\kappa_*\Delta
+     \le(16\mu'_*\xi-\kappa_*)\Delta .
+\]
+Thus $|\Delta|\le25U$, so $0.14X<y<0.15X$ and $e=y$.
+
+Finally take $t=t_*+\Delta/(200X)$, inside the allowed interval.
+The linear change in $c(t)n+\mu(t)y^2$ is
+$\mu'_*(y/X+\xi)\Delta^2/200$. The second-order error is at most
+$(1/2+5(0.15)^2)\Delta^2/200^2$, and
+$\kappa(t)y-\beta X\ge-(0.054+10(0.15)/200)|\Delta|$.
+Consequently
+\[
+ \Delta^2/25000-|\Delta|/16\le h_0+169053 .
+\]
+Use $|\Delta|/16\le\Delta^2/80000+79$ and return to $t_*$ in
+\eqref{eq:price}. We obtain
+\begin{equation}\label{eq:coarse}
+\begin{aligned}
+ |\Delta|&\le200\sqrt U,\qquad
+ \|\mathbf x-e\mathbf R_*\|_2\le30\sqrt U,\qquad
+ \|\mathbf x-\xi X\mathbf R_*\|_\infty\le430\sqrt U,\\
+ p_*W+q_*B-T(n)+h_0&\le2U,\qquad
+ \max(|W-T(n)|,|B-T(n)|)\le5U.
+\end{aligned}
+\end{equation}
+Indeed $|\kappa_*\Delta|\le11\sqrt U$ and both prices exceed
+$2/5$. Equation~\eqref{eq:g} now bounds the error in $m$ relative
+to the ray with $g=0$ by $2200\sqrt U$.
+
+\subsection{Recovering all the moments}
+Take $t=t_*$ and suppress stars on prices. Write
+\[
+ A_0=\eta_L-p\eta_S/(1+q),\qquad C_0'=\eta_R-q\eta_S/(1+p).
+\]
+Before using the bound for $J_c$ in~\eqref{eq:weighted}, the same
+completion leading to~\eqref{eq:price} gives
+\begin{equation}\label{eq:budget}
+ M_{\rm ax}+\frac{M_S+M_L+M_R}{2}
+   +P_0\sigma^2+\frac{A_0^2+(C_0')^2}4-J_c\le2U.
+\end{equation}
+Indeed the right side need only cover $h_0+|\kappa_*\Delta|+12+1/2$.
+We weakened the coefficients of the two outer moments and both squares.
+Use~\eqref{eq:fine} with $13z_c\le M_b/2000+338000$ and
+$P_0-K>0.0074$. This leaves
+\[
+ 0.14M_H+M_A+M_b/2000+M_C+(M_L+M_R)/2+
+ \sigma^2/2500+(A_0^2+(C_0')^2)/4\le4U .
+\]
+In particular
+\begin{equation}\label{eq:moments}
+\begin{aligned}
+ M_H&\le29U,\quad M_A,M_C\le4U,\quad M_b\le8000U,\quad
+ M_L,M_R\le8U,\\
+ |\eta_S|&\le100\sqrt U,\qquad |\eta_L|,|\eta_R|\le104\sqrt U .
+\end{aligned}
+\end{equation}
+The sum moment has cancelled. To recover it, use~\eqref{eq:second}
+separately in~\eqref{eq:budget}. Since $q<0.575$,
+\begin{equation}\label{eq:splitcost}
+ \mathcal L+M_S/5\le2U+40+(3q-1)M_b\le6000U .
+\end{equation}
+
+\subsection{Locating the three middle cuts}
+In~\eqref{eq:central-comparison} we now have
+$f=f_{v\bmod2}>\lambda/d>\lambda/p>0$ by
+\eqref{eq:coarse}--\eqref{eq:moments}. White minus black is
+\begin{equation}\label{eq:roots}
+ \begin{cases}
+ \lambda+p(v-f)/2 & v\le-f,\\
+ \lambda+pv & -f\le v\le0,\\
+ \lambda-dv & 0\le v\le f,\\
+ \lambda+pv-q(v+f)/2 & v\ge f .
+ \end{cases}
+\end{equation}
+Its roots are $-\lambda/p,\lambda/d,(qf-2\lambda)/(2p-q)$.
+Its absolute value is at least one eighth of the distance to the
+nearest root, by the slopes. Define
+$\mathbf v(t)=(h,a,b,c,m,l,r,i,j,g)$ by
+\[
+ (h,a,b,c,s,l,r)=\mathbf R(t),\quad
+ g=0,\quad m=m_0,\quad i=\theta/p,\quad j=\theta/d ,
+\]
+using the prices at $t$ in this definition. Put $k=m+u+i+j$.
+On this ray $k=(q-2\theta)/(2p-q)$, an identity of degree at most
+seven after clearing $2tD_1$, checked at $16$ points in
+\texttt{rigidity.py}. At $t=t_*$, using subscripts for coordinates
+of $\mathbf v_*$, we have
+\[
+ 2.54<u_*<2.56,\quad 0.16<i_*<0.17,\quad
+ 0.47<j_*<0.48,\quad 1.56<k_*<1.57 .
+\]
+Each section root differs from the corresponding entry of
+$\boldsymbol\tau=\xi X(-i_*,j_*,k_*)$ by at most $600\sqrt U$,
+using $q/(2p-q)<2.1$. These are the limiting switches in
+Figure~\ref{fig:switches}B.
+
+By~\eqref{eq:splitcost}, the sum of distances of wrong bits to
+their nearest roots is at most $48000U$. At most $6(100\sqrt U+1)$
+positions are within $100\sqrt U$ of a root on the appropriate
+parity lattice of spacing two, and at most $480\sqrt U$ others
+are wrong. Thus there are at most $1100\sqrt U$ errors. Compare
+instead to the single word with switches $\boldsymbol\tau$, taking
+the right-hand value at ties. This adds at most $3(1200\sqrt U+1)$
+errors. We conclude
+\begin{equation}\label{eq:middle-errors}
+ \sum_{\rm errors}\min_j|v-\tau_j|
+ \le48000U+\{1100\sqrt U+3(1200\sqrt U+1)\}600\sqrt U
+ <3\cdot10^6 U.
+\end{equation}
+Individually the distances are below $48000U+600\sqrt U<50000U$,
+so the windows are disjoint.
+
+Partition at the two successive midpoints of the $\tau_j$. In each
+part pack to a single cut with the same mass relative to the ideal
+word. The half-integer thresholds, now denoted $-i,j,k$, are within
+$4800\sqrt U$ of the corresponding $\tau_j$, by the count of errors
+and one unit of rounding. Their signed mass in~\eqref{eq:translate}
+is $i+j-k=-\delta$, so $k=m+u+i+j$. The sum of their three scalar
+moments is at most $3\cdot10^6 U$. Indeed on each part the first
+moment of the word minus the ideal step about $\tau_j$ has a fixed
+sign. It splits into the moment of the packed step about $\tau_j$
+and that of the actual word about its packed threshold, since their
+masses agree. Both terms have the same sign.
+
+For later use put
+\begin{equation}\label{eq:coset}
+ \begin{aligned}
+ \mathbf z&=(h,a,b,c,m,l,r,i,j,g),\qquad
+ \mathcal Z_n=(\ZZ^9+\zeta(n))\times\{1/2\},\\
+ \zeta(n)&=(-n/2,-n/4,-n/2,-3n/4,-1/2,n/3-1/2,-n/3-1/2,1/2,-1/2).
+ \end{aligned}
+\end{equation}
+The cut $S$ is recovered using $s=g-h-3a+2b-3c-2l+3m-2r$.
+It is integral by oddness. Thus our vector satisfies
+\begin{equation}\label{eq:near}
+ \mathbf z\in\mathcal Z_n,\qquad
+ \|\mathbf z-\xi X\mathbf v_*\|_\infty\le5000\sqrt U .
+\end{equation}
+No bound on the number of changes of a switch word was assumed.
+
+\section{Nine independent cuts}\label{sec:program}
+
+\subsection{The integer program}
+Take integer raw cuts $H,A,B_1,C,S,L,I,J,K,R$ with
+\begin{equation}\label{eq:ordered}
+ \begin{gathered}
+ 0<H<n,\quad 0<A<B_1<C<n,\quad 0<S<2n,\quad -n<L<I<J<K<R<n,\\
+ M=I-J+K,\qquad g=1/2\quad\text{in~\eqref{eq:g}} .
+ \end{gathered}
+\end{equation}
+We use $K$ here for a cut. Recover the displacements by
+Table~\ref{tab:windows} and
+\[
+ -i=I-1/2+u,\qquad j=J-1/2+u,\qquad k=K-1/2+u=m+u+i+j .
+\]
+There are nine free integers as $S$ is determined. The equivalent
+displacement coordinates are~\eqref{eq:coset}. Use the scalar bit
+$b_Z(t)=[t<Z]$ except at $Z=S,L,R,K$, where we take
+\begin{equation}\label{eq:eta}
+ \eta_Z\in(-1)^Z/2+2\ZZ,\qquad b_Z(t)=[t<Z-1/2-(-1)^t\eta_Z] .
+\end{equation}
+These are precisely the pairs of parity steps preserving the total
+mass. The midpoint for even indices is odd, that for odd indices
+even. The ordinary step has $\eta_Z=(-1)^Z/2$. The four white tests are
+\begin{equation}\label{eq:ten}
+ b_H(y),\quad (b_A-b_{B_1}+b_C)(x),\quad b_S(x+y),\quad
+              (b_L-b_I+b_J-b_K+b_R)(y-x).
+\end{equation}
+Impose the following ranges, which keep the switches separate.
+\begin{equation}\label{eq:ranges}
+ \begin{gathered}
+ e\ge100,\quad\max(|h|,|a|,|b|,|c|,|s|,|l|,|m|,|r|,|u|,e)\le n/100,\\
+ 2.50\le u/e\le2.60,\quad 0.16\le i/e\le0.18,\quad
+ 0.46\le j/e\le0.49,\quad 1.55\le k/e\le1.59,\quad
+ \|\eta\|_\infty\le e/100 .
+ \end{gathered}
+\end{equation}
+Substituting $s$ from~\eqref{eq:g} in~\eqref{eq:wz}, define forms
+on all ten real coordinates of $\mathbf z$, including variable $g$,
+and on $\eta=(\eta_S,\eta_L,\eta_R,\eta_K)$ by
+\begin{equation}\label{eq:forms}
+\begin{aligned}
+ F_W(\mathbf z)&=w+\{-(u+i)^2+(u-j)^2-(u-k)^2\}/2,\\
+ F_B(\mathbf z)&=z+(k^2-j^2)/2-(k-e)^2/4,\\
+ Q_W(\eta)&=(\eta_S-\eta_L)^2/4+(\eta_R^2+\eta_K^2)/2,\\
+ Q_B(\eta)&=(\eta_S-\eta_R)^2/4+(\eta_L^2-\eta_K^2)/2+(\eta_K+\eta_S)^2/4 .
+\end{aligned}
+\end{equation}
+The two packed counts and the last admissibility constraint are
+\begin{equation}\label{eq:packed}
+\begin{aligned}
+ W_0&=\alpha n^2+n/24+3/4+F_W(\mathbf z)-Q_W(\eta),\\
+ B_0&=\alpha n^2-n/24+5/8+F_B(\mathbf z)-Q_B(\eta),\\
+ 20|W_0-B_0|&\le e .
+\end{aligned}
+\end{equation}
+The last inequality leaves room for a single exchange.
+
+\begin{proposition}[Exact reduction]\label{prop:program}
+If $n$ is odd and $a(n)\ge T(n)-h_0$ with $h_0,U,X$ as
+in~\eqref{eq:entry}, then
+\begin{equation}\label{eq:program}
+ \boxed{\displaystyle a(n)=\max_{\mathbf z,\eta}\mathcal A(W_0,B_0),\qquad
+ \mathcal A(w,b)=\min\left(\fl{\frac{w+b}{2}},\fl{\frac{w+2b}{3}}\right)}
+\end{equation}
+over the admissible data~\eqref{eq:ordered}--\eqref{eq:packed}.
+One exchange of two difference labels, possibly omitted, followed
+by trimming suffices to realize any candidate. Every optimal
+placement meets every row and column, with one row cut and three
+column cuts up to symmetry and colour exchange, and $b(n)-a(n)\le2$.
+\end{proposition}
+
+\subsection{The cost of every irregularity}
+First drop the last inequality of~\eqref{eq:packed}. Allow arbitrary
+edits about each of the ten cuts with zero mass, separately on
+each parity at $S,L,R,K$. For each edited raw index $t$ require
+$|t+1/2-Z|\le e/100$ at cut $Z$, enlarged to $e/16$ at $I,J,K$.
+These ranges lie inside the windows of Section~\ref{sec:switches}.
+For instance $|u|+i\le1.18n/100$ and $e/16+1$ still leaves
+room at $I$. Let $M_Z$ be the sum of distances of the discrepancies
+from the appropriate midpoint. These are nonnegative integers,
+even at the four parity cuts, by pairing missing bits with extra bits.
+For $M_b=M_{B_1}$ as before, the actual counts are
+\begin{equation}\label{eq:irregular}
+\begin{aligned}
+ W&=W_0-M_H-M_A-M_b-M_C-M_S/2-M_L/2-M_R-M_I+M_J-M_K,\\
+ B&=B_0-3M_H-M_A-M_b-M_C-M_S-M_L-M_R/2-M_J+M_K/2 .
+\end{aligned}
+\end{equation}
+
+\begin{proof}
+Apply Lemma~\ref{lem:expansion} to the combined middle word
+$b_I-b_J+b_K$. All middle changes have $v<u$, so $\Pi_+=0$.
+Summing $(u-v)D_v$ for $v<u$ gives
+\begin{equation}\label{eq:triangles}
+ \Pi_-=\frac{(u+i)^2-(u-j)^2+(u-k)^2}{2}-\frac18
+            +\frac{\eta_K^2-1/4}{2}+M_I-M_J+M_K .
+\end{equation}
+For ordinary steps these are three alternating triangular sums up
+to $u$. The signs of the moments follow by moving a decreasing bit
+one unit to the right. At $K$ the moment about the scalar step is
+$(\eta_K^2-1/4)/2+M_K$ by the second-moment identity in the proof
+of Lemma~\ref{lem:expansion}. There is no central white agreement,
+since $x'\ge-e/100$ and $t\le-e+e/100$ imply
+$v=t-2x'\le-0.97e$, where $D_v=0$. This gives the white formula.
+
+For black we need $v\ge-2e/100$. The only possible sections with
+$D_v=0$ form the band between $J$ and $K$ with its edited ends.
+It lies in $e/3<v<2e$ and contains all $3e/5\le v\le7e/5$.
+Each such black section gives $v$ black axis agreements. The two
+edit windows on it are disjoint, each entirely on the black side
+of the other test, and both changes have mass zero. From these $v$
+agreements remove black row and white sum pairs. Their column test
+is automatic, since $y'\ge-e/100$ and $2y'-v\le-e+e/100$ imply
+$x'=y'-v<-e/100$.
+
+Moving a black row one unit to the left near zero adds two removals
+with the actual sum word fixed. Indeed the sum bits at $2y'-v$
+and $2y'-2-v$ can differ only for $3e/5<v<7e/5$. Their differences
+therefore telescope over all $v$, giving two. Thus row edits add
+$2M_H$ removals. With rows restored, a white sum moved right by
+two units near $-e$ adds one removal. The test $v>-t$ on the
+corresponding parity gains one section inside the band. This gives
+$M_S/2$ further removals. These arguments allow simultaneous edits.
+
+With rows and sums packed, put $j_0=(y-x)\bmod2$, also the parity
+of the raw sum index $x+y$. On this class write
+\[
+ f=e+(-1)^{j_0}\eta_S,\qquad k'=k-(-1)^{j_0}\eta_K .
+\]
+There are $(v-f)_+/2$ removals, given by $0<y'<(v-f)/2$.
+The remaining black lengths are $v$ near $J$ and $(v+f)/2$ near
+$K$. An edit moving white right at $J$ costs its distance in black.
+An edit moving white left within a parity at $K$ gains half its
+distance. This contributes $-M_J+M_K/2$.
+
+In the packed band the sum of $v$ is
+$(k^2-j^2)/2+(\eta_K^2-1/4)/2$ by the same moment calculation as
+\eqref{eq:triangles}. The removals on class $j_0$ sum to
+\[
+ \sum_{\substack{f<v<k'\\v\equiv f\bmod2}}(v-f)/2=(k'-f)^2/8-1/8
+\]
+since $k'-f$ is odd and $j<f$. Thus
+\[
+ \begin{aligned}
+ B_c={}&(k^2-j^2)/2+(\eta_K^2-1/4)/2
+       -\{(k-e)^2+(\eta_K+\eta_S)^2\}/4+1/4\\
+       &-2M_H-M_S/2-M_J+M_K/2 .
+ \end{aligned}
+\]
+Substitute in~\eqref{eq:expansion} to get the black formula.
+\end{proof}
+
+\subsection{Balancing by one exchange}
+Neither $W+B$ nor $W+2B$ can increase in~\eqref{eq:irregular}.
+This explains the two upper bounds in~\eqref{eq:program}. To attain
+their minimum assume $20|W_0-B_0|\le e$ and start with the packed
+tests.
+\begin{itemize}
+ \item If $W_0\le B_0$, put $d_0=\fl{(B_0-W_0)/2}$. Exchange
+ the labels $J-1$ and $J-1+d_0$. The change is $(d_0,-d_0)$.
+ \item If $W_0>B_0$, put $d_0=\fl{(W_0-B_0)/3}$. Exchange the
+ first white even label $K-1/2-\eta_K+1$ at $K$ with the one
+ $2d_0$ below it in index. The change is $(-2d_0,d_0)$.
+\end{itemize}
+Omit the exchange when $d_0=0$. The respective distances between
+labels are at most $e/40$ and $e/30$. Even
+$e/100+1+e/30\le e/16$, so~\eqref{eq:irregular} applies.
+Fill all agreements and trim the larger colour.
+
+\subsection{The unrestricted reduction}
+\begin{proof}[Proof of Proposition~\ref{prop:program}]
+Take any two armies of size at least $a(n)$. Apply the preceding
+localization and~\eqref{eq:near}. We check first that the cuts
+give admissible data. The following observation also applies to
+constructed points. If
+\begin{equation}\label{eq:ray-tolerance}
+ \|\mathbf z-\xi X\mathbf v_*\|_\infty\le10^{-5}\xi X,
+ \qquad \mathbf z\in\mathcal Z_n,\quad X\ge2\cdot10^{14},
+\end{equation}
+then the order and all ranges in~\eqref{eq:ranges} except the
+separate offset bound hold and $0.14X<e<0.15X$. Indeed each of
+$u,i,j,k$ moves by at most five times this error and $e$ by at
+most twenty times it. The four ratios at the ray are more than
+$0.001$ from their respective endpoints. These margins are checked
+in \texttt{ranges.py} after multiplying by $D_1$. For each polynomial
+of degree at most six put $t=t_-+w(t_+-t_-)$ and take forward
+differences at $w=0,\ldots,6$. The constant coefficient dominates
+the sum of the absolute values of the other Newton coefficients,
+and $|\binom{w}{j}|\le1$ on $[0,1]$. The displacements are
+$O(X)$ with absolute values below $2X$, giving the raw orders.
+In~\eqref{eq:near} we even have $5000\sqrt U\le10^{-6}\xi X$.
+
+Separate the last middle switch into its two parity steps, giving
+the offset $\eta_K$. Its scalar moment is
+$(\eta_K^2-1/4)/2+M_K$. By~\eqref{eq:moments}--\eqref{eq:middle-errors},
+\[
+ M_I+M_J+M_K\le3\cdot10^6 U,\qquad \|\eta\|_\infty\le2500\sqrt U .
+\]
+Each changed middle site is within $50000U+4800\sqrt U$ of its
+scalar cut. The other moments bound each individual distance from
+its packed midpoint, with $M_S\le30000U$. All edits and offsets
+are therefore within $e/100$ of the scalar cuts. The words indeed
+separate into the ten in~\eqref{eq:ten} with the permitted edits.
+Finally~\eqref{eq:coarse} and~\eqref{eq:irregular} give
+\[
+ \begin{aligned}
+ |W_0-B_0|&\le10U+2M_H+(M_S+M_L+M_R)/2+2(M_I+M_J+M_K)\\
+ &\le(10+58+15000+8+6000000)U\le e/20 .
+ \end{aligned}
+\]
+This proves the upper bound in~\eqref{eq:program}, and the exchange
+already proved attainability. In particular the original packed
+parameters of \emph{every} optimum give value $a(n)$.
+
+A nonzero axis moment, or any nonzero $M_S,M_L,M_R$, costs at
+least one in both counts by~\eqref{eq:irregular}. Restoring that
+word would improve the optimum. Thus, with $a'=M_J$, $c'=M_K/2$,
+$i'=M_I$, we have
+\begin{equation}\label{eq:surplus}
+ W=W_0+a'-2c'-i',\qquad B=B_0-a'+c'.
+\end{equation}
+If $W_0\le B_0$, the sum bound gives $i'+c'\le1$ and
+$W+B\le2a(n)+1$. If $B_0\le W_0$, the other bound gives
+$i'+a'\le2$ and $W+2B\le3a(n)+2$. In either case at most two
+extra queens are possible.
+
+Finally change the colour of a vacant axis line, if one exists.
+Lemma~\ref{lem:entry} rules out this freedom away from the switches
+in the same orientation. Near a switch it changes $g$ by one of
+$\pm1,\pm2,\pm3$, and changes $e$ by at most one. The exterior
+pencil choices do not affect the packed switch masses. Since $e$
+remains positive, turning and exchanging colours to correct a
+negative $g$ would now contradict the positivity of $e$ required
+by~\eqref{eq:coarse}. A positive $g$ must still equal $1/2$, also
+impossible. Thus every axis line is occupied.
+\end{proof}
+
+\subsection{The thin direction}
+Define $\gamma=\nabla(F_W-F_B)(\mathbf v_*)$. The following
+identities on the ray control the difference of the counts as well
+as their weighted mean. With $F=pF_W+qF_B$,
+\begin{equation}\label{eq:stationary}
+ \begin{aligned}
+ F(\mathbf v(t))&=-\mu(t),\qquad
+ (F_B-F_W)(\mathbf v(t))=2t^2\mu'(t),\\
+ \nabla F(\mathbf v(t))&=-2\mu(t)\nabla e-2\kappa(t)\nabla g.
+ \end{aligned}
+\end{equation}
+They follow by substitution in~\eqref{eq:forms}. The coordinates
+of $D_1\mathbf v$ have degree at most six, so clearing $tD_1^2$
+leaves degree at most $14$. The same $20$ nodes as in~\eqref{eq:ray}
+suffice, using $F(v+w)-F(v)-F(w)$ for the derivative along $w$.
+
+Write $\mathbf w=\mathbf z-\xi X\mathbf v_*$. At $g=1/2$, the
+two packed counts have the exact expansions
+\begin{equation}\label{eq:target-expansion}
+\begin{aligned}
+ W_0-T(n)&=q_*\xi X\,\gamma\cdot\mathbf w+F_W(\mathbf w)+3/4-Q_W(\eta),\\
+ B_0-T(n)&=-p_*\xi X\,\gamma\cdot\mathbf w+F_B(\mathbf w)+5/8-Q_B(\eta).
+\end{aligned}
+\end{equation}
+Indeed $\xi^2(F_B-F_W)(\mathbf v_*)=1/12$, cancelling the linear
+difference $n/12$. The weighted gradient applied to $\mathbf w$
+is $-\kappa_*$, giving the common term $-\beta X$.
+
+\begin{lemma}[Inverse bound]\label{lem:inverse}
+Under~\eqref{eq:entry} the original packed data satisfy
+\begin{equation}\label{eq:inverse}
+ \|\mathbf w\|_\infty\le5000\sqrt U,\qquad
+ X|\gamma\cdot\mathbf w|\le10^{12}U .
+\end{equation}
+\end{lemma}
+\begin{proof}
+The admissibility argument through the bound on $|W_0-B_0|$
+used only~\eqref{eq:entry}. The first estimate is~\eqref{eq:near}.
+Subtract in~\eqref{eq:target-expansion}. Each $F$ has absolute
+monomial coefficient sum at most $207$ (\texttt{ranges.py}).
+Each $|Q|$ is at most $3\|\eta\|_\infty^2$. Thus
+\[
+ \xi X|\gamma\cdot\mathbf w|
+ \le (6100000+414\cdot5000^2+6\cdot2500^2+1)U<0.14\cdot10^{12}U .
+\]
+This proves the second estimate.
+\end{proof}
+
+\section{The seventh root}\label{sec:spacing}
+
+\subsection{An arithmetic projection}
+The thin direction in~\eqref{eq:inverse} detects exactly six coordinates.
+Use $\pi$ for the integer projection
+\begin{equation}\label{eq:pi}
+ \pi(h,a,b,c,m,l,r,i,j)
+   =(a+h+r,\ b+h+r-j,\ c-h-j,\ m,\ l+2h+j,\ i-r-2h+j),
+\end{equation}
+ignoring the last entry $g$ when given ten. Write $\gamma'$ for the
+six entries of $\gamma$ at $a,b,c,m,l,i$ in that order. On $g=0$,
+$\gamma\cdot\mathbf z=\gamma'\cdot\pi\mathbf z$. Moreover
+\begin{equation}\label{eq:separation}
+ |\gamma\cdot\mathbf a|\ge
+ \begin{cases}
+ 10^{-20}\|\mathbf a\|_\infty^{-5},&\mathbf a\in\ZZ^9\times\{0\},\\
+ 10^{-27}\|\mathbf a\|_\infty^{-5},&\mathbf a\in(\tfrac1{12}\ZZ)^9\times\{0\}
+ \end{cases}
+ \qquad(\pi\mathbf a\ne0).
+\end{equation}
+
+To see this, $P$ is irreducible modulo five by division by the $155$
+monic polynomials of degrees one to three. Sign changes in
+\[
+ (-142,-141),\quad(-2,-1),\quad(-1,0),\quad(0,1),\quad(2,3),
+ \quad(t_-,t_+)
+\]
+give six real roots (\texttt{geometry.py}). In the field
+$\mathbb Q[t]/(P)$ form the first nine entries of
+$D_1(t)\nabla(F_W-F_B)(\mathbf v(t))$. Interpolate at $7,\ldots,13$
+before reducing, since the degree is at most six. The coefficient
+rows in powers $1,t,\ldots,t^5$ are integral. The six rows at
+$a,b,c,m,l,i$ have determinant $-55830044015198208$. Coordinates of a
+combination of the nine rows in this basis are exactly~\eqref{eq:pi}
+applied to the coefficients. Their lattice is closed under
+multiplication by $t$. The six integer decompositions and these
+identities are checked in \texttt{projection.py}.
+
+For integral $\mathbf a$ with nonzero projection let $\alpha'$ be
+its combination. Multiplication by $\alpha'\ne0$ has columns
+$\alpha',t\alpha',\ldots,t^5\alpha'$ in this lattice. Its determinant
+has absolute value at least $55830044015198208$, and is the product
+of the six evaluations by the Vandermonde change of basis. At the
+first five roots the sums of the absolute values of the nine row
+evaluations are bounded respectively by
+\[
+ 2\cdot10^{15},\qquad10^6,\qquad1,\qquad5000,\qquad80000 .
+\]
+The check uses bisection to width $10^{-16}$ and interval Horner
+evaluation. The last factor is $D_1(t_*)\gamma\cdot\mathbf a$,
+where $0<D_1(t_*)<3\cdot10^6$. Division gives the first
+bound in~\eqref{eq:separation}. Apply it to $12\mathbf a$ for the
+second. An important feature of the projection is that
+\begin{equation}\label{eq:mark}
+ (\pi\mathbf z)_1\equiv-13n/12-1/2\pmod1 \qquad(\mathbf z\in\mathcal Z_n).
+\end{equation}
+Thus equality of projections forces equality of the side modulo twelve.
+
+\subsection{Rounding six coordinates}
+We record the lattice facts used here and later. In fixed rank use
+Lenstra--Lenstra--Lov\'asz reduction~\cite{LLL} with parameter $3/4$.
+Write $l_i$ for the Gram--Schmidt lengths of a reduced basis.
+The size coefficients have magnitude at most $1/2$ and
+$l_{i+1}^2\ge l_i^2/2$ by the swap condition. Their product
+$\prod_i l_i$ is the covolume. Thus in rank $d$, if every nonzero
+lattice vector has length $\gg L$ and the covolume is $O(L^d)$,
+then every $l_i$ and every basis length is $O(L)$. Nearest-plane
+rounding~\cite{Babai} subtracts integer multiples of basis vectors
+in reverse order, leaving the error along each orthogonalized
+direction at most half its length. In particular every point in
+the span is within $O(L)$ of the lattice. For a real basis these
+existence statements also follow by approximating the basis by
+rational ones. For a fixed nonsingular Gram matrix, sufficiently
+close matrices compare within a factor two in quadratic form order,
+so the same bounds apply to the corresponding original vectors.
+
+Fix an odd residue $r$, a real target side $s'>0$ and a scale $L\ge1$.
+There is a $\mathbf z\in\mathcal Z_r$ with
+\begin{equation}\label{eq:nearplane}
+ \|\mathbf z-\xi\sqrt{s'}\,\mathbf v_*\|_\infty\ll L,\qquad
+ |\gamma\cdot(\mathbf z-\xi\sqrt{s'}\,\mathbf v_*)|\ll L^{-5}.
+\end{equation}
+Here $\mathcal Z_n$ depends only on $n\bmod12$. We give constants
+for $L\ge10^{12}$. Round each of the first nine coordinates to
+its coset and set $g=1/2$. The error $\mathbf w_0$ has entries of
+magnitude at most $1/2$. Round $L^6\gamma'$ and
+$-L^6\gamma\cdot\mathbf w_0$ to an integer vector $d$ and integer $b'$.
+By \texttt{ranges.py} the entries of $\gamma$ have magnitude below
+four, with the first entry of $\gamma'$ below $-1/2$. Thus
+\[
+  L^6/4\le\|d\|_2,\qquad\sqrt{1+\|d\|_2^2}\le11L^6,\qquad
+  |b'|\le21L^6 .
+\]
+In the lattice $(a,d\cdot a)$, $a\in\ZZ^6$, a vector of nonzero
+length $t$ satisfies
+\[
+ 10^{-20} L^6/t^5\le L^6|\gamma'\cdot a|
+ \le |d\cdot a|+\tfrac12\|a\|_1\le4t
+\]
+by~\eqref{eq:separation}, inserting $a$ in the six active coordinates.
+So $t\ge L/3000$. The Gram determinant is $1+\|d\|_2^2$.
+In a reduced basis each $l_i\ge L/18000$, so each
+$l_i\le11\cdot18000^5L<3\cdot10^{22}L$. The point $(0,b')$ is
+within $84$ of the span by taking first coordinates $b'd/\|d\|_2^2$.
+Nearest-plane rounding therefore leaves error at most $10^{23}L$.
+Add the resulting $a$ in the active coordinates. Including the
+rounding errors in $d,b'$ gives~\eqref{eq:nearplane} with respective
+bounds $2\cdot10^{23}L$ and $5\cdot10^{23}L^{-5}$. For bounded $L$
+the initial rounding suffices with larger absolute constants.
+
+For $n\ge10^{168}$ odd take $s'=n$, $r=n\bmod12$ and
+$L=Q=n^{1/14}\ge10^{12}$, so $X=Q^7$. The cut errors satisfy
+\eqref{eq:ray-tolerance}. Use the ordinary steps, whose constant
+corrections in~\eqref{eq:target-expansion} are at most two in
+magnitude. Both counts differ from $T(n)$ by at most
+\[
+ (5\cdot10^{23}+207(2\cdot10^{23})^2+2)Q^2\le10^{49}Q^2.
+\]
+This construction requires no exchange. Since $Q^5\ge10^{60}$,
+\eqref{eq:entry} holds with $h_0=10^{49}Q^2$. This proves the
+uniform sufficient threshold of Proposition~\ref{prop:program}.
+Equation~\eqref{eq:price} at $t_*$ and, if $\Delta<0$, at
+$t_*-16/X$ gives $a(n)\le T(n)+171000$ by the same comparison as
+in Section~\ref{sec:inverse}.
+
+\subsection{Small errors are separated}
+Suppose $N\le n\le n'\le2N$ are odd with $E(n),E(n')\le H$,
+where $H\ge0$ and $U=H+200000\le10^{-18}N^{1/7}$. Set
+$S_0=\sqrt N\,U^{-5/2}$. Then
+\begin{equation}\label{eq:cluster}
+ n'-n\le10^{-49}S_0\quad\Longrightarrow\quad
+ \pi\mathbf z=\pi\mathbf z',\qquad n\equiv n'\bmod12,\qquad
+ n'-n\le10^{13}U
+\end{equation}
+for any vectors from Lemma~\ref{lem:inverse}. Indeed $S_0\ge10^{63}U$,
+so~\eqref{eq:entry} holds. From~\eqref{eq:stationary} and homogeneity,
+\[
+ \gamma\cdot(\xi\mathbf v_*)=-1/(6\xi),\qquad 1<1/(6\xi)<2 .
+\]
+Thus $X'-X\le10^{-49}U^{-5/2}/2$ for $X'=\sqrt{n'}$, and
+\eqref{eq:inverse} gives $\|\mathbf z'-\mathbf z\|_\infty\le10001\sqrt U$
+and
+\[
+ |\gamma\cdot(\mathbf z'-\mathbf z)|
+ \le2(X'-X)+2\cdot10^{12}U/\sqrt N
+ <10^{-48}U^{-5/2}.
+\]
+The difference is in twelfths with last entry zero, so
+\eqref{eq:separation} forces equal projections since
+$10^{-27}/10001^5>10^{-48}$. Now~\eqref{eq:mark} applies and the
+scalar product vanishes. It follows that $X'-X\le2\cdot10^{12}U/\sqrt N$,
+giving~\eqref{eq:cluster} on multiplying by $X+X'$.
+
+For $N=n\ge10^{168}$, take $H=5\cdot10^{-19}N^{1/7}$.
+Then $N^{1/7}\ge10^{24}$ and $10^{-49}S_0\ge10^{14}U>10$.
+Of the six consecutive odd sizes at most one has error at most $H$.
+For the upper bound in~\eqref{eq:frequency} divide $[N,2N]$ into
+intervals of length at most $10^{-49}S_0$. The number of eligible
+sides is $O((1+N/S_0)U)=O(\sqrt N H^{7/2})$ for $H\ge1$.
+If $U>10^{-18}N^{1/7}$ the trivial bound $O(N)$ suffices.
+
+\subsection{Moving the side}
+For the lower bound in~\eqref{eq:frequency} fix the odd residue $r$
+and use~\eqref{eq:nearplane} with $s'\in[N,2N]$ and
+$L=\epsilon\sqrt H\ge1$. Put
+\[
+ X_0=-6\xi\,\gamma\cdot\mathbf z=\sqrt{s'}+O(L^{-5}),\qquad
+ s_0=X_0^2=s'+O(\sqrt N L^{-5}) .
+\]
+The linear form is exact at $s_0$. For $m\equiv r\bmod12$ in
+$[N,2N]$ with $|m-s_0|\le cH$, write
+$\mathbf w_m=\mathbf z-\xi\sqrt m\,\mathbf v_*$. Factoring a
+difference of squares gives
+\[
+ \|\mathbf w_m\|_\infty\ll L+cH/\sqrt N,\qquad
+ \sqrt m\,|\gamma\cdot\mathbf w_m|\le2cH .
+\]
+The same displacements give legal cuts by~\eqref{eq:ray-tolerance}
+for large $N$, uniformly for $H\le N^{1/7}$. With ordinary steps
+\eqref{eq:target-expansion} gives loss $O(1+\epsilon^2 H+cH)$.
+Choose $\epsilon,c>0$ small and then $H_0$ large enough to make this
+at most $H$ and ensure $cH\ge24$. Each interval of length
+$C_1\sqrt N H^{-5/2}$ inside $[N,2N]$ now contains $\gg H$
+eligible sides in the prescribed class. Take its midpoint for $s'$
+and choose $C_1$ to allow the move and the radius, using
+$H^{7/2}\le\sqrt N$. Disjoint intervals give the required lower bound.
+This proves Theorem~\ref{thm:main}, including the positive upper
+limit by taking a sufficiently small fixed multiple of $N^{1/7}$
+in the upper bound of~\eqref{eq:frequency}.
+
+\section{An exact algorithm in polynomial bit time}\label{sec:solver}
+
+There are two lattice searches. The first chooses a point in six
+dimensions. Only four lifts of that point need be considered.
+For each lift the four parity offsets reduce to three integers.
+Both searches have bounded enumeration trees after reduction,
+uniformly in the side.
+
+\subsection{Simultaneous completion on a fibre}
+Choose
+\[
+ x\in\pi\zeta(n)+\ZZ^6,\qquad x_*=\xi X\pi\mathbf v_*.
+\]
+Let $\iota x$ insert the six entries in positions $a,b,c,m,l,i$ of
+a ten-vector, zero elsewhere. Then $\pi\iota x=x$. Start at
+$\mathbf z=(\zeta(n),1/2)+\iota(x-\pi\zeta(n))$. The integral lifts
+are $\mathbf z+\sum_{i=1}^3 t_i \mathbf d_i$ for $t_i\in\ZZ$, with
+\begin{equation}\label{eq:kernel}
+\begin{aligned}
+ \mathbf d_1&=(-1,0,1,0,0,1,1,-2,1,0),\\
+ \mathbf d_2&=(0,-1,-1,0,0,0,1,1,0,0),\\
+ \mathbf d_3&=(0,0,1,1,0,-1,0,-1,1,0).
+\end{aligned}
+\end{equation}
+Together with the six active unit vectors these directions form a unimodular basis
+on $g=0$. Define
+\begin{equation}\label{eq:numerators}
+ \begin{pmatrix}a_1\\b_1\\c_1\end{pmatrix}
+ =
+ \begin{pmatrix}
+ 0&-8&2&-8&8&-8&-8&2&0&2\\
+ 1&-1&2&-5&3&-1&-4&-2&0&1\\
+ 2&8&-4&4&-7&6&3&1&-1&-2
+ \end{pmatrix}\mathbf z,\qquad
+ \mathbf t^0=(a_1/18,b_1/7,c_1/8).
+\end{equation}
+For any real starting lift with projection $x$ and last coordinate
+$g$, set $\mathcal L(x,g)=\mathbf z+\sum_i t_i^0\mathbf d_i$.
+The three numerators change by $(-18t_1,-7t_2,-8t_3)$ under an
+arbitrary lift change. Thus $\mathcal L$ is independent of the
+starting lift. Write $G_W,G_B$ for $F_W,F_B$ at this real lift.
+At $\mathbf z+\sum_i t_i\mathbf d_i$ one has
+\begin{equation}\label{eq:lifts}
+ \begin{aligned}
+ F_W&=G_W(x,g)-\tfrac92(t_1-t_1^0)^2-\tfrac74(t_2-t_2^0)^2,\\
+ F_B&=G_B(x,g)-\tfrac92(t_1-t_1^0)^2-2(t_3-t_3^0)^2 .
+ \end{aligned}
+\end{equation}
+These identities follow by expanding on the three directions,
+checked against each of the ten unit vectors in \texttt{identities.py}.
+
+Fix each of the four choices of $t_2,t_3\bmod2$. Rounding $t_2^0,t_3^0$
+to the nearest integers of those parities dominates every other
+such choice in both scores and preserves the offset classes.
+Round $t_1^0$ without a parity constraint. A unit shift along the
+first direction changes $S,L,R,K$ by $(-1,1,1,-1)$, reversing
+all four signs of $\varphi_Z=(-1)^Z/2$. Negating all four offsets
+preserves their costs. Each rounded lift lies within four of
+$\mathcal L$ in maximum norm. Ties may be broken either way.
+
+\subsection{The second completion}
+For one rounded lift set
+\[
+ w=\alpha n^2+n/24+3/4+F_W,\qquad b=\alpha n^2-n/24+5/8+F_B .
+\]
+Take a point
+\begin{equation}\label{eq:ternary}
+ y=(a,r,k)=(\eta_S-\eta_L,\eta_R,\eta_K)
+  \in(\varphi_S-\varphi_L,\varphi_R,\varphi_K)+2\ZZ^3.
+\end{equation}
+In this section $a,r,k$ denote parity coordinates. The white phase
+cost is independent of $\eta_S$ with these three fixed. The black
+cost is least when $\eta_S$ is nearest to $(2a+r-k)/4$ in its
+class $\varphi_S+2\ZZ$. Put $\epsilon=\eta_S-(2a+r-k)/4$,
+so $|\epsilon|\le1$. Write $A(y),B(y)$ for quadratic forms, using
+the same letters for their matrices with half coefficients off the
+diagonal. Completing~\eqref{eq:forms} gives
+\begin{equation}\label{eq:ternaryforms}
+ \begin{gathered}
+ 16A=\operatorname{diag}(4,8,8),\qquad
+ 16B=\begin{pmatrix}4&-2&2\\-2&3&1\\2&1&-5\end{pmatrix},\\
+ W_0=w-A(y),\qquad B_0=b-B(y)-\epsilon^2 .
+ \end{gathered}
+\end{equation}
+We maximize $\mathcal A(W_0,B_0)$ of~\eqref{eq:program}. Useful
+bounds on $Q^{\rm par}_p=pQ_W+(1-p)Q_B$ are
+\begin{equation}\label{eq:paritydef}
+ Q^{\rm par}_p\ge0\quad(847/2000\le p\le1/2),\quad
+ Q^{\rm par}_{p_*}\ge I/1000,\qquad Q^{\rm par}_{1/2}\ge I/20 .
+\end{equation}
+The leading principal minors with the given margins are positive
+at $847/2000$, at $0.425,0.426$ and at $1/2$ respectively.
+Use affine dependence on $p$ (\texttt{identities.py}).
+
+\paragraph{Why the geometric constraints may be dropped.}
+Under the size condition in~\eqref{eq:entry}, a score at least
+$T(n)-h_0$ from the two searches is attainable whenever
+$\|x-x_*\|_\infty\le100000\sqrt U$. Conversely, if the optimum meets
+this score, it is covered even by the box of radius $25000\sqrt U$
+by~\eqref{eq:inverse} and the coefficient sums of $\pi$.
+
+For the first assertion,
+$\mathcal L(\pi\mathbf v_*,0)=\mathbf v_*$
+by~\eqref{eq:stationary} and strict concavity of the weighted sum
+on the kernel in~\eqref{eq:lifts}. The maximum absolute row sum
+of the linear map $\mathcal L$ is at most five. Thus the rounded
+lift is within $600000\sqrt U<10^{-5}\xi X$ of the ray. It gives
+geometric cuts with ordinary steps by~\eqref{eq:ray-tolerance}.
+Consequently $W_0,B_0$ are integral even for arbitrary offsets in
+their classes, since changing any offset by two changes the costs
+by integers. Apply~\eqref{eq:price} at $t_*$ to the ordinary steps.
+Its derivation for $g=1/2$ needs just the windows, and their ordinary
+phase costs have magnitude at most two. Hence
+\begin{equation}\label{eq:liftprice}
+ p_*w+q_* b\le T(n)+169055+0.054\cdot20\cdot600000\sqrt U
+                \le T(n)-h_0+1800U.
+\end{equation}
+Both weighted counts at $1/3,1/2$ must reach the required score.
+Interpolating to $p_*$ and using~\eqref{eq:paritydef} bounds
+$\|\eta\|_2\le1400\sqrt U$ and $0.07|W_0-B_0|\le1800U$, since
+both endpoints are more than $0.07$ from $p_*$. With
+$e\ge140000000U$ this gives the two remaining constraints. The
+exchange in Section~\ref{sec:program} realizes the score.
+
+\subsection{A pass of the solver}
+Compute an integer $t_0\le T(n)<t_0+2$, an integer $x_0$ within
+one of $x_*$ in maximum norm and a rational $p$ within $1/X$ of
+$p_*$. Start with $\ell=\max(1,\fl{n^{1/7}/20})$ and set
+\[
+ m=t_0-\ell,\qquad h_0=\ell+2,\qquad U=h_0+200000 .
+\]
+Run a pass only if $X\ge10^9U$. Search for scores at least $m$,
+raising the target to one above each new incumbent. Double $\ell$
+if no such score is found. The test does not presuppose a lower
+bound. If the true optimum is at least $m$ it is covered by the
+preceding argument, since $m\ge T(n)-h_0$. Every returned score
+is attainable. Thus a successful pass certifies an unrestricted
+optimum even below the uniform threshold. Failure of the size test
+makes no assertion. For $n\ge10^{168}$ a pass succeeds by the
+first $\ell\ge10^{49}Q^2$, where $Q=n^{1/14}$. At that point
+$\ell\le2\cdot10^{49}Q^2$ and $Q^5\ge10^{60}$. Thus the number
+of passes is bounded independently of $n$.
+
+\paragraph{Initial enclosures.}
+Let $N$ here be the bit length of $n$, at least $96$ in a pass.
+The program \texttt{project.py} brackets $t_*$ with integer signs at
+spacing $\delta=2^{-N-100}$. Newton steps give proposed shorter
+brackets, with bisection sufficient throughout. Use~\eqref{eq:constants}
+and the six polynomials $D_1\pi\mathbf v$ recovered at seven nodes.
+Horner intervals for these polynomials, $D_1,P'$ and $2D_1\kappa$
+have width below $10^{10}\delta$ by summing $10000i\,7^{i-1}$ for
+$1\le i\le6$. Their magnitudes are below $10^7$, with $D_1>2\cdot10^6$
+and $P'>2\cdot10^5$ (\texttt{search.py}). Thus the ratio intervals
+for $\xi^2,\kappa,\pi\mathbf v$ have width below $10^6\delta$.
+Integer square root at spacing $2^{-N}$ encloses $\xi X$.
+Since $\xi>0.14$, the widths at $T(n)$ and $x_*$ are below
+$10^9 n\delta+20\cdot2^{-N}<1/2$. Take the floor of the lower
+target endpoint, round a corner of the coordinate enclosure and
+round the lower price endpoint to the nearest multiple of
+$2^{-\fl{(N+3)/2}}$. The program checks the resulting bounds
+directly.
+
+\subsection{Enclosing the six-dimensional search}\label{subsec:six}
+Define the real counts on a fibre by
+\begin{equation}\label{eq:envelopes}
+ w(x)=\alpha n^2+n/24+3/4+G_W(x,1/2),\qquad
+ b(x)=\alpha n^2-n/24+5/8+G_B(x,1/2).
+\end{equation}
+Put $P_k(x)=k w(x)+(1-k)b(x)$ and $G_k=kG_W+(1-k)G_B$.
+By~\eqref{eq:lifts} and~\eqref{eq:paritydef} each $P_k(x)$
+for $L=847/2000\le k\le R=1/2$ bounds the score above.
+At the rounded centre put
+\[
+ d=w(x_0)-b(x_0),\quad h=\nabla(w-b)(x_0),\qquad
+ A_k(u)=-G_k(u,0)+(h\cdot u)^2/n .
+\]
+By~\eqref{eq:stationary} the leading difference cancels at the
+ray, and its $x$ derivative at $(x_*,0)$ is $X\xi\gamma'$.
+Indeed at the real lift both gradients vanish on the kernel by
+\eqref{eq:lifts}. The derivative in $g$ is $X\xi\gamma_{10}$.
+Row sums of absolute values in the matrices of $G_B,G_W-G_B$
+are at most $20$ and the seven scaled derivative entries at unit
+$X$ have magnitude below $1/2$. Thus
+\[
+ |d|\le10X,\quad\|h-X\xi\gamma'\|_\infty\le40,\quad
+ \|h\|_\infty\le X,\qquad A_k\ge(3/10000)I.
+\]
+For the last bound replace $h/X$ by
+$10^{-6}(-139513,-209134,-376403,230435,-419035,-449664)$.
+The leading minors at both endpoints give a lower bound
+$4I/10000$. Each vector entry changes by less than $2\cdot10^{-6}$,
+so the matrix change has absolute row sums at most $24\cdot10^{-6}$
+(\texttt{search.py}).
+
+Write $u=x-x_0$ and $s=d+h\cdot u$. It matters that the large
+constant $d$ is included. With
+\[
+ c_k=\tfrac12 A_k^{-1}(\nabla P_p(x_0)-2dh/n),\qquad
+ C_k=P_p(x_0)-d^2/n+A_k(c_k)
+\]
+the exact Taylor expansion is
+\begin{equation}\label{eq:sixcomplete}
+ P_k(x)=C_k-A_k(u-c_k)+(k-p)s+s^2/n.
+\end{equation}
+Uniformly $c_k=O(1)$ and $C_k=T(n)+O(1)$. At $p_*$, the
+weighted gradient vanishes along the first six coordinates of
+the ray and has last entry $-2\beta X$. Including $g=1/2$ and
+rounding the centre gives $P_{p_*}(x_0)=T(n)+O(1)$ with bounded
+$x$ gradient. The change of price is at most $1/X$, multiplying
+$d$ or $h$.
+
+Use the box $\|u\|_\infty\le30000\sqrt U$ which lies between
+the two boxes above. Here $|s|/n\le(10+180000\sqrt U)/X<10^{-6}$.
+For a required score at least $m$, apply~\eqref{eq:sixcomplete}
+at $L$ when $s\ge0$ and $R$ when $s<0$. We get
+$-D_-\le s\le D_+$ where
+\[
+ D_+=\max\left(1,1+\fl{\frac{C_L-m}{p-L-10^{-6}}}\right),\qquad
+ D_-=\max\left(1,1+\fl{\frac{C_R-m}{R-p-10^{-6}}}\right).
+\]
+Use $V=C_p-m+\max(D_-,D_+)^2/n$ and discard the pass if $V<0$.
+Otherwise put $a_0=1+\fl{V}$, $t_1=(D_++D_-)/2$ and
+$t_2=(D_+-D_-)/2-d$. The price $p$ and the two-sided bound give
+\begin{equation}\label{eq:sixbody}
+ \frac{A_p(u-c_p)}{a_0}+\frac{(h\cdot u-t_2)^2}{t_1^2}\le2.
+\end{equation}
+Complete the square and drop the nonnegative minimum. Enumerate
+the resulting ellipsoid on $\pi\zeta(n)+\ZZ^6$, unchanged by
+the integral $x_0$. Retain the box and both endpoint tests.
+
+We have $D_\pm,a_0=O(Q^2)$ in every pass up to success. In the
+metric of~\eqref{eq:sixbody} a nonzero integer vector $v$ of length
+$\rho$ satisfies
+\[
+ \|v\|_\infty\ll\rho Q,\qquad |h\cdot v|\ll\rho Q^2,\qquad
+ |\gamma'\cdot v|\ll\rho Q^{-5}.
+\]
+The last bound uses $X=Q^7$ and the bounded gradient error. By
+\eqref{eq:separation}, $\rho\gg1$, as needed for bounded enumeration.
+
+\subsection{A cubic inside the parity search}\label{subsec:cubic}
+Return to the base counts $w,b$ of a rounded lift. Set $d_0=w-b$,
+$M=A-B$ and $J_k=B+kM$ with the matrices in~\eqref{eq:ternaryforms}.
+The score is the floor of the smaller of the two expressions
+\begin{equation}\label{eq:ternaryscore}
+ b+kd_0-J_k(y)-(1-k)\epsilon^2,\qquad k=1/3,1/2.
+\end{equation}
+If $d_0\le0$, the coset representative in~\eqref{eq:ternary}
+already scores $b+d_0/2-O(1)$. Take the larger of this score and
+the current goal for the threshold $m'$. Exhaust the bounded
+ellipsoid $J_{1/2}(y)\le b+d_0/2-m'$.
+
+If $d_0>0$, let $p_0$ be the root of $f(p)=p^3-6p^2+1$ in
+$(0.42346,0.42347)$. Use $p$ locally for any point in this bracket.
+Write $C_p$ for the leading two-by-two block of $J_p$,
+$E_p=p^2-7p-2$ and
+\begin{equation}\label{eq:cubic}
+ \begin{aligned}
+ v&=(-2(p-1)(p+1),(p-2)(p-1),E_p)/E_p,\\
+ g&=Mv=(p+1,2-p,2p^2-11p-4)/(2E_p),\qquad a=v^\mathsf T Mv .
+ \end{aligned}
+\end{equation}
+Expansion gives
+\[
+ \det J_p=-f(p)/64,\qquad \det C_p=-E_p/64,\qquad
+ J_pv=(0,0,f(p)/E_p)^\mathsf T .
+\]
+Thus $J_{p_0}$ is positive semidefinite of rank two. Also
+$aE_p^2=p^4-14p^3+36p^2+22p+7$, so $a>1/2$ and
+$|g_1|,|g_2|<1/4$ throughout the bracket. The formulas and
+bounds are checked in \texttt{search.py}. Write $v_0,g_0,a_0$
+for the values at $p_0$. Ignoring the floor and fourth-offset
+rounding, interpolation bounds the optimum above by $b+p_0d_0$.
+Equality holds at $y_0=\sqrt{d_0/a_0}\,v_0$, where both expressions
+agree.
+
+\begin{lemma}[Rounding the offsets]\label{lem:cubic}
+On each allowed coset the maximum in~\eqref{eq:ternaryscore},
+including rounding and the floor, is
+\[
+ b+\min\{p_0d_0,d_0/2\}+O(1+|d_0|^{1/4}).
+\]
+\end{lemma}
+\begin{proof}
+Only $d_0>0$ needs proof. The cubic is irreducible by the rational
+root test. The three numerator polynomials of $2E_p g$ have
+coefficient determinant of magnitude six. Taking a field norm as
+in~\eqref{eq:separation} gives
+\begin{equation}\label{eq:cubic-norm}
+ |g_0\cdot u|\gg\|u\|_\infty^{-2}\qquad(0\ne u\in\ZZ^3).
+\end{equation}
+Put $Z=\max(1,d_0^{1/8})$. In the metric
+\[
+ \|u\|_2^2/Z^2+Z^4(g_0\cdot u)^2
+\]
+the lattice $2\ZZ^3$ has bounded covolume, since the determinant
+of the form is $Z^{-6}+\|g_0\|_2^2$. Its shortest length is bounded
+below by~\eqref{eq:cubic-norm}. The short basis argument of
+Section~\ref{sec:spacing} gives a point $y_0+u$ in the required
+translate with $\|u\|_2\ll Z$ and $|g_0\cdot u|\ll Z^{-2}$.
+Now $J_{p_0}(y_0+u)=J_{p_0}(u)=O(Z^2)$ and
+\[
+ M(y_0+u)-d_0=2\sqrt{d_0/a_0}\,g_0\cdot u+M(u)=O(Z^2).
+\]
+Both expressions in~\eqref{eq:ternaryscore} are within $O(Z^2)$
+of the continuous optimum.
+\end{proof}
+
+\paragraph{Enumerating the offsets.}
+Let $j$ be the bit length of $1+\fl{d_0}$. Use the upper endpoint
+$p$ after $j$ bisections of the cubic bracket, so
+$0<p-p_0<10^{-5}2^{-j}$ and $J_p$ is positive definite.
+With bars denoting the first two components or leading block, put
+\[
+ z=\bar y-\bar v y_3,\qquad \lambda=g\cdot y/a,\qquad
+ R_0=\bar M-\bar g\bar g^\mathsf T/a,\qquad \delta=J_p(v).
+\]
+Then
+\[
+ J_p(y)=C_p(z)+\delta y_3^2,\qquad M(y)=a\lambda^2+R_0(z) .
+\]
+For $k=1/3,1/2$, the matrix
+$C_p+(k-p)R_0=C_k-(k-p)\bar g\bar g^\mathsf T/a$
+is positive definite by $C_k\ge I/8$, $|k-p|\le1/6$ and the
+bounds on $g,a$. If the threshold is $m'$, let $S=b+pd_0-m'$.
+Interpolation gives $C_p(z)\le S$, and $S>0$ is necessary since
+$y\ne0$. Each endpoint in~\eqref{eq:ternaryscore} requires
+\[
+ (k-p)(a\lambda^2-d_0)+(C_p+(k-p)R_0)(z)+\delta y_3^2\le S .
+\]
+Thus
+\[
+ d_0-\frac S{p-1/3}\le a\lambda^2\le d_0+\frac S{1/2-p}.
+\]
+Clip the lower limit at zero, divide by $a$ and enclose the square
+roots outward at spacing $2^{-j}$. This gives two possible intervals
+for $\lambda$, merged when they touch. For each, of midpoint $t$
+and half-width $r$, exhaust
+\begin{equation}\label{eq:lenses}
+ C_p(z)/S+(\lambda-t)^2/r^2\le2 .
+\end{equation}
+This ellipsoid is centred at $tv$, since $z(v)=0$ and $\lambda(v)=1$.
+Evaluate~\eqref{eq:ternaryscore} exactly on every enumerated point.
+
+The integer upper bound is $\fl{b+pd_0}$. Reject a higher goal.
+Subtract an initial width $1+\fl{(1+\fl{d_0})^{1/4}/16}$ from
+this bound and take the larger of the result and the goal for $m'$.
+Double the width on failure until reaching the goal.
+Lemma~\ref{lem:cubic} and $(p-p_0)d_0=O(1)$ give a bounded number
+of trials, with $S=O(Z^2)$. The difference of square roots gives
+$r=O(Z^{-2})$ for large $Z$, and the same estimate holds on bounded
+ranges by increasing the constant. A lattice difference $u\ne0$
+of length $\rho$ in~\eqref{eq:lenses} satisfies
+$\|z(u)\|_2\ll\rho Z$, $|\lambda(u)|\ll\rho Z^{-2}$.
+The inverse linear map is uniformly bounded, so $\|u\|_2\ll\rho Z$.
+Since $g-g_0=O(Z^{-8})$, $|g_0\cdot u|\ll\rho Z^{-2}$.
+Again $\rho\gg1$ by~\eqref{eq:cubic-norm}.
+
+\subsection{Enumeration and bit complexity}
+In both metrics all nonzero lattice vectors have length bounded
+below. So do all orthogonalized lengths in a reduced basis,
+starting with the first and losing at most $\sqrt2$ at each
+step. The search radius in the normalized metric is bounded.
+Each conditional interval contains a bounded number of integers.
+The entire recursion tree is therefore bounded in fixed dimension.
+
+For precision we give the recursion used by \texttt{ellipsoid.py}.
+Search $o+s\ZZ^d$ about a centre $c$ with squared radius $r$
+in a rational positive form $A$. Clear denominators, $G=qA$.
+Let $B$ have the reduced basis as rows, $D_i$ the Gram determinant
+in $G$ of its first $i$ rows, $D_0=1$, and
+$U_{ji}=D_{i+1}\mu_{ji}$ for the Gram--Schmidt coefficient of row
+$j$ on row $i$ ($0\le i<j<d$). These are integers by the adjugate
+formula. Choose $H>0$ so
+\[
+ O=H(B^\mathsf T)^{-1}(c-o)/s,\qquad L=H^2qr/s^2
+\]
+are integral. Search $x=o+s B^\mathsf T j$ with $j\in\ZZ^d$,
+putting $z=Hj-O$. Start with $L_{d-1}=D_dL$. In descending order
+of $i$ set
+\[
+ T_i=D_{i+1}O_i-\sum_{k>i}U_{ki}z_k,\qquad
+ (HD_{i+1}j_i-T_i)^2\le D_i L_i,\qquad
+ L_{i-1}=\frac{D_i L_i-(HD_{i+1}j_i-T_i)^2}{D_{i+1}}.
+\]
+Visit the entire closed integer interval by integer square root.
+This is the orthogonal decomposition with squared lengths
+$D_{i+1}/D_i$. The residual times $D_i$ is integral because projecting
+the fixed suffix off the first $i$ rows introduces a denominator
+dividing $D_i$ in the squared norm. At a leaf the program checks
+$L_{-1}+G(B^\mathsf T z)=L$.
+
+The input to each reduction has polynomial bit length by the
+formulas and bisections above. A failed Lov\'asz test reduces
+$\prod_i D_i$ by a factor below $3/4$, and size reduction preserves
+this positive integer. Hence there are polynomially many swaps.
+Orthogonalized squared lengths are ratios of prefix determinants,
+each at most the initial product. After size reduction a vector
+has norm bounded by a fixed multiple of the square root of that
+product. Unchanged rows are initial or previously reduced vectors.
+The reciprocal of the least eigenvalue of $G$ is bounded by a
+fixed power of its largest absolute entry times a dimensional
+constant, by $\det G\ge1$. Thus coordinates have polynomial bit
+length, also during each fixed number of successive reductions.
+
+The implementation may initialize the basis by reducing rounded
+forms obtained from $G+2^kI$ in the current basis, decreasing $k$
+in steps of $48$. Scaling down to about $120$ bits and adding $dI$
+preserves positivity since the rounding error has operator norm
+below $d$. There are polynomially many stages and a bit limit after
+each, with fallback to the identity. The final reduction uses $G$
+and checks unimodularity, size reduction and the Lov\'asz tests
+afresh. All exact divisions are checked. This proves polynomial
+bit complexity for the two searches.
+
+\subsection{Reading the placement}\label{subsec:values}
+To count independently, separate $x=2a+i$, $y=2b+j$ by parity.
+A strict test $2t+r<c$ becomes $t<\fl{(c-r+1)/2}$ for integral $c$.
+Use the appropriate parity threshold first. Toggling a difference
+label toggles two consecutive switch positions in that parity list.
+The axis intervals give a bounded number of rectangles, and
+the white difference test is a signed sum of prefixes.
+The quadrant count for $a,b\ge0$, $a+b\le s$, $b-a\le d$ is
+\[
+ \begin{cases}
+ (s+1)_+(s+2)_+/2-\fl{(s-d+1)_+^2/4}, & d\ge0,\\
+ \fl{(s+d+2)_+^2/4},& d<0 .
+ \end{cases}
+\]
+For $d<0$ sum the lengths of the rows
+$b-d\le a\le s-b$. For $d\ge0$ subtract the opposite strict
+triangle. Four translated quadrants count the intersection in
+a rectangle. For black subtract both white diagonal tests and
+add their intersection. This computation in \texttt{count.py}
+uses no switch expansion. Keep the first $a(n)$ agreements of
+each colour in row-major order. Binary searches on row prefixes
+and within one row return any specified queen in $O(\log n)$
+rectangle queries.
+
+\begin{table}[!htb]
+\centering
+\caption{Exact searches. The last column gives an integer $L$ with
+$L\le E(n)<L+2$. Point counts include all passes and lifts, before
+the final tests.}\label{tab:answers}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$n$ & Passes & Six-dimensional & Ternary & $L$\\
+\midrule
+$10^{30}+1$ & 2 & 275 & 2 & $1115$\\
+$10^{210}+1$ & 1 & 22 & 18 & $39575458490038783150820257534$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The replay regenerates the exact values and both placements in
+\texttt{code/answers.txt}, compares the record byte for byte
+and recounts both armies by the quadrant sums. This completes the
+algorithmic part of Theorem~\ref{thm:solver}.
+
+\paragraph{A second check of the records.}
+There is a short way to verify both examples without the recursive
+search. Read a value $a$ and its placement, recount the armies and
+test just $m=a+1$ for the upper bound. The program \texttt{records.py}
+encloses $T(n)$ independently and checks~\eqref{eq:entry} using the
+upper endpoint minus $m$ as $h_0$. It reconstructs the quadratics
+from values at zero, signed unit vectors and pair sums, using
+positive principal minors to verify each minimum. In~\eqref{eq:sixbody}
+use the positive rational bounds themselves before rounding up,
+and keep the constant term when completing the square.
+
+For any of the resulting ellipsoids $G(y-c)\le r$ on $o+s\ZZ^d$,
+take a proposed integer row basis $B$ and check that the vectors
+$v_i=B^{-1}e_i$ are integral. Write $y=o+sB^\mathsf T j$. Then
+\[
+ \left(sj_i-v_i^\mathsf T(c-o)\right)^2
+ \le r\,v_i^\mathsf T G^{-1} v_i
+\]
+by Cauchy--Schwarz. Test the \emph{entire} Cartesian product of
+these integer intervals, irrespective of the quality of the basis.
+For the two sides in Table~\ref{tab:answers} this gives $1152$ and
+$216$ tuples respectively. In each case only one projection passes
+both endpoint tests. All four lifts there have $d_0>0$. Check their
+rounding by the three residuals in~\eqref{eq:numerators} and
+distinguish their parities by $h+r,h+j$ modulo two, which change
+by $t_2,t_3$ respectively. Using $192$ cubic bisections and the
+same number of binary places in the square roots of the parity
+search, the boxes for~\eqref{eq:lenses} contain zero triples in
+the first example and $16$ in the second. Neither of the two
+adjacent roundings of $\eta_S$ for any triple reaches $m$.
+
+\section{The top of the oscillation}\label{sec:peaks}
+
+Set $p=p_*$, $q=1-p$ from now on. In this section we use the
+\emph{original} packed data from a placement, before rounding the
+three lift coordinates. We separate three losses. One is the
+distance of a projection from a line, one is a discrete cost, and
+one pays for making the two armies equal.
+
+\subsection{The transverse quadratic}
+For $x=\pi\mathbf z$ write $y=(x,g)$ and take the matrices of the
+real lifts of Section~\ref{sec:solver}. Put
+\[
+ M=G_B-G_W,\qquad J=-pG_W-qG_B,\qquad V=(\xi\pi\mathbf v_*,0),
+ \qquad\phi=12MV .
+\]
+Equations~\eqref{eq:stationary} and~\eqref{eq:lifts} give
+\begin{equation}\label{eq:peakray}
+ JV=\beta e_7,\qquad M(V)=1/12,\qquad
+ s=\phi^\mathsf T y=-6\xi\,\gamma\cdot\mathbf z,\qquad
+ \phi^\mathsf T V=1 ,
+\end{equation}
+where $e_7$ is the last unit vector and $s$ now denotes a radial
+coordinate. Indeed $\xi\mathbf v_*$ is the common real lift at $V$,
+and both gradients vanish on the kernel, so they descend to the
+seven reduced coordinates.
+
+Put $\vartheta=V_{1:5}/V_6$, $\mathcal P x=x_{1:5}-\vartheta x_6$
+and $L(z,g)=(I-V\phi^\mathsf T)(z,0,g)$. For $g=1/2$,
+\begin{equation}\label{eq:split}
+ w=y-sV=L(\mathcal P x,g),\qquad
+ M(y)=s^2/12+M(w),\qquad J(y)=\beta s+J(w).
+\end{equation}
+Define
+\begin{equation}\label{eq:transverse}
+ \begin{aligned}
+ L^\mathsf T J L&=\begin{pmatrix}C&u\\u^\mathsf T&f\end{pmatrix},
+ & z_0&=-C^{-1}u/2,& m_0&=f/4-C(z_0),\\
+ \mathcal E&=C(\mathcal P x-z_0),
+ & J(w)&=m_0+\mathcal E,& C&>I/100 .
+ \end{aligned}
+\end{equation}
+We have $|M(w)|\le14\mathcal E+1$, $0.54<V_6<0.55$,
+$\|V\|_\infty,\|z_0\|_\infty<1$, and every entry of $L$ has
+magnitude below two. For these inequalities \texttt{transverse.py}
+uses outward rational intervals and positive pivots. In particular
+it tests both signs of
+$14C(v)+1\pm M(L(z_0+v,1/2))$, homogenized in $(v,1)$.
+
+\subsection{The least discrete cost}
+Use the three undivided numerators from~\eqref{eq:numerators}.
+Define
+\begin{equation}\label{eq:discrete}
+ \begin{aligned}
+ U_W&=a_1^2/72+b_1^2/28+Q_W(\eta),&
+ U_B&=a_1^2/72+c_1^2/32+Q_B(\eta),\\
+ \mathcal U&=pU_W+qU_B,& \delta&=U_W-U_B .
+ \end{aligned}
+\end{equation}
+By~\eqref{eq:lifts} these are the losses from the real counts
+\eqref{eq:envelopes}. Put
+\begin{equation}\label{eq:height}
+ \ell_*=\frac1{72}+\frac p{28}+\frac{45p-19}4,\qquad
+ \boxed{\mathcal C=\frac58+\frac p8-m_0-\ell_*}.
+\end{equation}
+In particular $0.062<\ell_*<0.063$. For $k=W_0-B_0$ write
+$d_k=\min(\fl{k/2},\fl{k/3})$ and $\rho(k)=pk-d_k$.
+Then $\mathcal A(W_0,B_0)=B_0+d_k$. Equations~\eqref{eq:split}
+and~\eqref{eq:discrete} give the two exact identities
+\begin{equation}\label{eq:peakid}
+\begin{aligned}
+ k&=(n-s^2)/12+1/8-M(w)-\delta,\\
+ T(n)+\mathcal C-\mathcal A(W_0,B_0)
+    &=\mathcal E+\mathcal U+\rho(k)-\ell_*+\beta(s-X).
+\end{aligned}
+\end{equation}
+
+\begin{lemma}[Eight classes]\label{lem:eight}
+We have $\mathcal U\ge\ell_*$. Equality holds precisely at
+\begin{equation}\label{eq:winners}
+ (a_1,b_1,c_1)=(\pm1,\pm1,0),\qquad \eta=\pm(3,1,1,-7)/2
+\end{equation}
+with independent signs. In each odd residue the eight possibilities
+occur on eight different translates of the same index-$2016$
+sublattice in the projected coordinates. Each such projection fixes
+one minimizing lift and offset vector. Every other choice costs
+at least $\ell_*+7/200$.
+\end{lemma}
+\begin{proof}
+At $\mathbf z=(\zeta(n),1/2)$ the triple is
+$(7n+6,(7n+1)/2,-3n-1)$ and $S=(7n+1)/2$ is the only nonzero
+raw cut. Substitution of arbitrary integer changes gives
+\[
+ a_1\equiv1,\qquad b_1\equiv S+L,\qquad c_1\equiv R+K\pmod2 .
+\]
+At fixed displacements increasing $n$ by twelve changes the raw
+cuts in their displayed order by $(6,3,6,9,12,-4,0,0,0,4)$.
+This leaves all four offset classes unchanged.
+
+Each projection has one lift with
+$a_1\in\{-7,-5,\ldots,9\}$, $-3\le b_1\le3$,
+$-3\le c_1\le4$, by~\eqref{eq:kernel}--\eqref{eq:numerators}.
+Label it by this triple and the two bits $S,R\bmod2$. To change
+the triple by $(2a,b,c)$ add
+\[
+ (b-2a,0,a,0,0,0,0,0,2b-8a-c,0).
+\]
+For each of the six free coordinates $a,c,m,l,r,i$, subtract
+this correction for the effect of its unit vector. The resulting
+vectors form a basis of all changes fixing the triple, since they
+are the identity on the free coordinates and the other three
+are determined. Only the fourth and fifth flip $S$ and $R$
+respectively. Doubling those two gives the common lattice fixing
+both bits. Its projection has determinant of magnitude $2016$.
+This accounts for all $9\cdot7\cdot8\cdot4$ labels.
+
+By~\eqref{eq:paritydef} an offset of magnitude at least ten already
+costs $1/10>\ell_*+7/200$. For each of the $20^4$ remaining
+half-odd-integer vectors, the parities determine the least possible
+squares of all three numerators. Compare~\eqref{eq:discrete}
+at $10^8p=42522410,42522411$, since every comparison is affine.
+At the two winning vectors also test the next increases $8,8,4$
+in the three squares. The check in \texttt{labels.py} gives
+\eqref{eq:winners} and a gap of at least $113712541/3200000000$.
+The opposite offset signs give different raw phases. For the winners,
+$(Q_W,Q_B)=(13/2,-19/4)$ and $\delta=79/7$.
+\end{proof}
+
+\subsection{Height and uniqueness at one size}
+For $n\ge4\cdot10^{28}$ odd, if $a(n)<T(n)$ then the stated upper
+bound on $a(n)$ is immediate and $D(n)>1/32$. Otherwise apply
+\eqref{eq:entry} with $h_0=0$ to any optimum. By
+Lemma~\ref{lem:inverse}, $X|s-X|\le2\cdot10^{17}$, so $s>0$.
+For these data $\mathcal A(W_0,B_0)=a(n)$.
+
+Put $A'=\mathcal E+\mathcal U+\rho(k)$. We have $\rho(k)\ge0.07|k|$
+by the two endpoint prices. Also $|\delta|\le600\mathcal U$, since
+$\mathcal U+(\lambda-p)\delta\ge0$ for $\lambda=847/2000,1/2$ by
+\eqref{eq:paritydef}, both at distance more than $1/600$ from $p$.
+It follows from~\eqref{eq:peakid} and $\beta<0.008$ that
+\begin{equation}\label{eq:radial}
+ |n-s^2|\le7200 A'+14,\qquad X\beta|s-X|\le58 A'+1 .
+\end{equation}
+If $D(n)\le h$ for $h\ge0$, then
+$A'\le h+0.063+(58 A'+1)/X$, whence $A'\le2h+0.064$.
+Taking $h=0$ and using $\mathcal U\ge\ell_*$ gives $D(n)\ge-5/X$.
+Taking $h=1/32$ gives $A'<0.127$ and
+$A'-\ell_*<0.032$. By Lemma~\ref{lem:eight} this forces the
+winning data, $k=0$ and $\mathcal E<0.032$. In particular
+\begin{equation}\label{eq:isolated}
+ 0<n-s^2=12(-1/8+M(w)+79/7)<160
+\end{equation}
+since $|M(w)|<2$.
+
+Two such projections differ by $d\in\ZZ^6$. Write $J_6$ for the
+leading block of $J$ and $\phi'$ for the vector of the first six
+entries of $\phi$. Then
+\[
+ |(\phi')^\mathsf T d|<10^{-12},\qquad
+ J_6(d)<0.128,\qquad \|d\|_\infty\le60 .
+\]
+The first bound uses~\eqref{eq:isolated}. The second follows by
+the parallelogram identity for $C$ since $J_6(d)=C(\mathcal P d)$.
+For the third use $\|\mathcal P x-z_0\|_\infty<2$ and subtract
+$sV+w$ at the two points.
+
+Round $J_6,\phi'$ down to multiples of $10^{-12}$, giving $J',f'$.
+The form $J'+10^6 f'f'^\mathsf T$ takes value below $0.13$ on
+$d$, allowing errors $360^2/10^{12}$ and $10^6(361/10^{12})^2$.
+The six rows \texttt{SHORT} in \texttt{transverse.py} form a
+unimodular basis whose successive Gram determinant ratios for
+this rational form are all above $9/5$. The last nonzero integer
+coefficient would give squared length above $9/5$. Hence $d=0$.
+
+The projection fixes the packed cuts and offsets. With
+$W_0=B_0=a(n)$, both increments in~\eqref{eq:surplus} must
+be nonnegative, forcing $a'=c'=i'=0$. All agreements are occupied.
+There is a unique placement in this orientation. Each axis line
+is occupied, and one and three switches distinguish the axes.
+The endpoint colours force a stabilizer to reverse both axes with
+colour exchange or do neither. The first would require $H=n-H$,
+impossible for odd $n$. This gives exactly $16$ labelled placements
+and proves saturation.
+
+\subsection{Realizing and counting the peaks}
+Conversely, take a winning projection in a fixed odd residue $r$
+with $\mathcal E\le0.032$ and $s$ large and positive. The lift
+from~\eqref{eq:winners} differs from $\xi s\mathbf v_*$ by $O(1)$
+because $w$ is bounded, $\mathcal L$ is linear and the three
+numerators are bounded. At a side $m'\equiv r\bmod12$ within
+six of $s^2$ the cuts are geometric by~\eqref{eq:ray-tolerance}
+and both counts are integers. Changing $m'$ to $m=m'+12j$ at
+fixed displacements and offsets shifts these counts by
+\begin{equation}\label{eq:shift}
+ \alpha(m^2-m'^2)+j/2,\qquad \alpha(m^2-m'^2)-j/2 .
+\end{equation}
+Both increments are integral. In particular there is exactly one
+side of this residue at which the polynomial counts agree. Take
+$j=-k$ for the difference at $m'$. By~\eqref{eq:isolated} applied
+to the balanced data, $0<m-s^2<160$. The cuts are again geometric
+at $m$. Filling all agreements gives
+\begin{equation}\label{eq:realize}
+ T(m)+\mathcal C-\mathcal E+\beta(\sqrt m-s).
+\end{equation}
+This count is within less than one of the upper bound just proved,
+so it is the optimum by integrality. The isolation argument applies
+to any two such projections at the same $m$, since their costs
+are at most $0.032$. The bound $J_6(d)\le0.128$ suffices there.
+
+\begin{proposition}[Frequency of peaks]\label{prop:peakcount}
+In each odd residue modulo twelve, uniformly for $0\le h\le1/32$,
+the number of $n$ in $[N,2N]$ with $D(n)\le h$ is
+\begin{equation}\label{eq:peakcount}
+ \frac{(\sqrt2-1)V_6}{252}\,
+ \frac{8\pi^2}{15\sqrt{\det C}}\,\sqrt N\,h^{5/2}
+ +O\!\left(1+(\sqrt N\,h^{5/2})^{5/6}\right).
+\end{equation}
+\end{proposition}
+\begin{proof}
+The entries of $(\vartheta,1)$ are a rational basis of
+$\mathbb Q(t_*)$. They belong to the field by cancellation of
+$\xi$. They are independent because the first six entries of $MV$
+are $-\xi\gamma'/2$ by~\eqref{eq:peakray}, and $M$ is rational.
+Thus, clearing a fixed denominator and taking the field norm gives
+\[
+ |u\cdot(\vartheta,1)|\gg\|u\|_\infty^{-5}\qquad(0\ne u\in\ZZ^6).
+\]
+For $d\in\ZZ^6\setminus\{0\}$ set $H=\|d\|_\infty$,
+$E=\|\mathcal P d\|_\infty$. Then $H E^5\gg1$. Indeed if
+$E<H/2$ then $|d_6|\gg H$. Two vectors of $\{0,\ldots,L\}^6$,
+$L=\ce{4H^{1/5}}$, have equal dot product with $d$, since there
+are at most $12LH+1$ possible products. Their nonzero difference
+$u$ gives $L^{-5}\ll |u\cdot(\vartheta,1)|\ll LE/H$.
+
+Write $X_0=\sqrt N$. Count one winning translate with
+$s\in[X_0,\sqrt2 X_0]$ and $\mathcal E\le R^2$, $0<R\le1$.
+Scale $(\mathcal P x-z_0,s)$ by $(1/R,1/X_0)$ and put $B=X_0R^5$.
+The absolute Jacobian of the inverse map from unscaled
+$(\mathcal P x,s)$ to $x$ is $V_6$, since its last column is
+$V_{1:6}$ and the others are unit vectors modulo that column.
+The scaled lattice has covolume $2016/(V_6 B)$. A nonzero vector
+of scaled length $l$ has $H\ll lX_0$ and $E\ll lR$, so
+$l\gg B^{-1/6}$. There is a basis with every length $O(B^{-1/6})$
+by Section~\ref{sec:spacing}.
+
+If $B\ge1$, the union of centred fundamental cells at the counted
+points differs from the fixed cylinder only within $O(B^{-1/6})$
+of its boundary. The volume of this shell is $O(B^{-1/6})$ by
+expanding and contracting the ellipsoid and the interval. For
+$B<1$ separation gives $O(1)$ points. Thus one translate contributes
+\[
+ \frac{V_6}{2016}\frac{8\pi^2}{15\sqrt{\det C}}\,
+    (\sqrt2-1)X_0 R^5+O(1+B^{5/6}),
+\]
+using the volume of the unit five-ball.
+
+By~\eqref{eq:isolated} and~\eqref{eq:realize}, for large $N$ the
+desired count lies between the cylinder counts with the two ends
+moved in or out by $200/X_0$ and $R^2=h\mp2/X_0$, taking zero for
+the lower count if $h\le2/X_0$. The same shell estimate applies.
+These changes affect the main term by $O(1)$. Multiplying by
+eight proves~\eqref{eq:peakcount}.
+\end{proof}
+
+Taking fixed positive $h$ arbitrarily small gives the sharp upper
+limit in Theorem~\ref{thm:peaks}. With $h=cN^{-1/5}$ for a
+sufficiently large constant $c$, the main term dominates the error.
+Thus the dyadic minimum is $O(N^{-1/5})$ from above.
+
+\subsection{Closest approach}
+Only here do we use Schmidt's Subspace Theorem~\cite{Schmidt}, in
+the form of~\cite[Theorem~2.2]{Bilu}. For every $\epsilon>0$,
+all sufficiently large odd $n$ satisfy
+\begin{equation}\label{eq:schmidt}
+ D(n)\ge n^{-1/5-\epsilon}.
+\end{equation}
+It suffices to take $0<\epsilon<1/10$. Along an unbounded sequence
+violating~\eqref{eq:schmidt}, the peak identities and~\eqref{eq:isolated}
+give $\|\mathcal P x-z_0\|_\infty\ll X^{-1/5-\epsilon}$ and
+$x/X\to V_{1:6}$. At the integer point $(12x,1)$ evaluate the
+seven independent algebraic linear forms
+\[
+ U_i-\vartheta_i U_6-12z_{0,i}U_7\quad(1\le i\le5),\qquad U_6,\quad U_7 .
+\]
+The product of their absolute values is $O(X^{-5\epsilon})$ and
+the height is comparable to $X$. The theorem puts these points
+in finitely many proper rational subspaces. On an unbounded
+subsequence a nonzero rational linear relation must hold. Divide
+by $X$ and take limits. The basis property forces its first six
+coefficients to vanish, then its last coefficient vanishes because
+the final coordinate is one. This contradiction proves~\eqref{eq:schmidt}.
+The threshold here is ineffective. This completes
+Theorem~\ref{thm:peaks}.
+
+\subsection{The aggressor gap on neighbouring sides}\label{subsec:shifts}
+When $D(n)\le1/32$, the same cuts give several more optima nearby.
+Figure~\ref{fig:peaks} shows one instance of the phenomenon.
+
+\input{figures/peaks}
+
+\begin{proposition}[Nine consecutive sides in one class]\label{prop:nine}
+Let $n\ge5\cdot10^{28}$ be odd with $D(n)\le1/32$. For
+$-4\le j\le4$ put $m=n+12j$ and $\Delta_j=\alpha(m^2-n^2)$.
+Then
+\begin{equation}\label{eq:nine}
+ a(m)=a(n)+\Delta_j-j/2+d_j,\qquad
+ b(m)-a(m)=
+ \begin{cases}
+ (-j)\bmod2,&j\le0,\\
+ j\bmod3,&j>0 .
+ \end{cases}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Keep the balanced peak displacements and offsets. Their changes
+of raw thresholds preserve all phases, and~\eqref{eq:shift} gives
+difference $j$ on side $m$. The geometric inequalities are unchanged
+apart from the generous $n/100$ ranges and the raw end constraints,
+which hold by~\eqref{eq:near} and $|m-n|\le48$. Also $20|j|\le e$.
+The exchange gives the claimed value as a lower bound and leaves
+the displayed surplus $\sigma_j$.
+
+Since $12c_*=1/2-p$, the deficit of this construction relative to
+$T(m)+\mathcal C$ is
+\[
+ D(n)+\rho(j)-\beta(\sqrt m-\sqrt n).
+\]
+The two endpoints of the price interval give, for all nine integers,
+\[
+ 1/32+\rho(j)+1/1000<\min(1,(\sigma_j+1)p)
+\]
+(\texttt{witness.py}). The square-root change times $\beta$, even
+with $121/\sqrt m$ added in absolute value, is below $1/1000$.
+The height bound $D(m)\ge-5/\sqrt m$ and integrality therefore
+prove the value.
+
+For the upper bound on surplus take two armies with smaller size
+$a(m)$ and surplus $s'$. Since $D(m)<1$ we may apply~\eqref{eq:entry}
+with $h_0=1$. In particular $s>0$ by~\eqref{eq:inverse} and the
+same argument as for~\eqref{eq:radial} gives $A'\le2+0.064$.
+Thus $\beta|s-\sqrt m|\le121/\sqrt m$. Whichever colour is larger,
+\[
+ a(m)+ps'\le pW+qB\le pW_0+qB_0
+             \le T(m)+\mathcal C+121/\sqrt m .
+\]
+Here the first upper bound uses~\eqref{eq:surplus}, the second
+\eqref{eq:peakid} with $\mathcal U\ge\ell_*$. Hence $s'<\sigma_j+1$.
+\end{proof}
+
+By Proposition~\ref{prop:peakcount} each residue has infinitely many
+such peaks. The three shifts $j=0,1,2$ give all three possible gaps.
+This finishes Theorem~\ref{thm:solver}.
+
+There is also a long interval of exact values going backwards.
+Its transition comes from a second choice of the last offset.
+
+\begin{proposition}[Earlier sides]\label{prop:earlier}
+Suppose $n\ge10^{168}$ is odd and $D(n)\le1/32$. For integers
+$0\le j\le10^{-19}n^{1/7}$ put $m=n-12j$ and
+$t=2a(n)+2\alpha(m^2-n^2)$. Then $t$ is an integer of parity $j$ and
+\[
+ a(m)=\fl{\frac{t+[j\ge8]}{2}},\qquad
+ b(m)-a(m)=
+ \begin{cases}
+ 2,&j=7,\\
+ (j+[j\ge8])\bmod2,&j\ne7 .
+ \end{cases}
+\]
+\end{proposition}
+\begin{proof}
+By~\eqref{eq:shift} the peak data give packed counts
+$((t-j)/2,(t+j)/2)$ at $m$. Changing the vector of offsets from
+$\pm(3,1,1,-7)/2$ to $\pm(3,1,1,-3)/2$ changes those counts by
+$(5,-4)$, preserving all phases. Both choices have ample room
+for exchange, since $20(j+9)\le e$, and~\eqref{eq:ray-tolerance}
+still holds at $m$ by~\eqref{eq:near}. Use the first choice up
+to $j=6$ and the second thereafter. Exchanging at $J$ if needed
+gives the claimed values and surpluses as lower bounds.
+
+Even before the exchange the first choice gives
+\[
+ E(m)\le D(n)-\mathcal C+(1/2+12c_*)j+\beta(\sqrt n-\sqrt m)
+ \le j .
+\] Use~\eqref{eq:cluster} with $N=n/2$, $H=j$.
+Here $U\le3\cdot10^{-19}n^{1/7}\le10^{-18}N^{1/7}$, and
+$12j\le10^{14}U$. Thus every optimum at $m$ has the peak
+projection. At this projection both real counts are fixed, and
+their sum is $t+2/72+1/28+13/2-19/4<t+2$ by the peak data.
+The total discrete cost is nonnegative by~\eqref{eq:paritydef}.
+So $W_0+B_0\le t+1$.
+
+In case of equality put $l=W_0-B_0+j$, an odd integer. Relative
+to the first choice the weighted cost has increased by
+$(1/2-p)l-1/2$, necessarily positive by uniqueness in
+Lemma~\ref{lem:eight}. Hence it is at least $7/200$ and $l\ge9$.
+In particular $W_0-B_0\ge9-j$. If $j\le7$ is odd, this positive
+difference prevents attaining $(t+1)/2$ by the second floor
+of~\eqref{eq:program}. Otherwise the sum bound already gives the
+claimed upper value. For $j\le6$, attaining total $t+1$ would
+require $c'=i'=0$ in~\eqref{eq:surplus}, giving $B\le B_0\le(t-2)/2$
+and missing the optimum. For $j\ge7$ the total bound $t+1$
+suffices for the claimed gap. This proves the result.
+\end{proof}
+
+\section{Oscillations at the seventh-root scale}\label{sec:law}
+
+The counting argument at the peak used a thin cylinder about the
+ray. At scale $n^{1/7}$ a typical interval of admissible values of
+$s$ has length comparable to the spacing of those values. The shape
+of a six-dimensional lattice now matters. We will give two ranges
+of shapes for which the same set respectively packs and overlaps.
+
+\subsection{A minimum over translates}
+Keep the notation of~\eqref{eq:peakray}--\eqref{eq:transverse}.
+Let $Q=n^{1/14}$, $F_n=D(n)/Q^2$. Write $C=R^\mathsf T R$,
+leaving an orthogonal factor of $R$ free, and put
+\[
+ u=R\mathcal P x/Q,\qquad t=Q^5(s-X),\qquad
+ m(u)=M(L(R^{-1}u,0)).
+\]
+Then $|m(u)|\le14\|u\|^2$ by the homogeneous part of the bound on
+$M(w)$. All norms in this section are Euclidean. With $p_0$ from
+Section~\ref{subsec:cubic} put
+\begin{equation}\label{eq:limitcost}
+ \begin{gathered}
+ a_-=\frac6{p-p_0}\in(3411,3412),\qquad
+ a_+=\frac6{1/2-p}\in(80,81),\\
+ f(u,t)=\|u\|^2+
+ \max\left\{-\frac{t+6m(u)}{a_-},\frac{t+6m(u)}{a_+}\right\}.
+ \end{gathered}
+\end{equation}
+
+\begin{lemma}\label{lem:model}
+Uniformly over the odd residues,
+\[
+ F_n=\min_{x\in\pi\zeta(n)+\ZZ^6} f(u,t)+O(1/Q).
+\]
+\end{lemma}
+\begin{proof}
+At a fixed projection use the real counts $w(x),b(x)$ of
+\eqref{eq:envelopes} and put $d=w(x)-b(x)$. By~\eqref{eq:lifts}
+the two lift costs are nonnegative and can be made simultaneously
+bounded. Lemma~\ref{lem:cubic} then gives a projected optimum
+\begin{equation}\label{eq:tent}
+ \min\{b(x)+p_0d,\ b(x)+d/2\}+O(1+|d|^{1/4})
+\end{equation}
+in the algebraic search. Indeed the minimum is nondecreasing in
+both counts, and interpolation gives the upper bound without error.
+
+On any fixed bounded set of $(u,t)$, write $w'=L(\mathcal P x,1/2)$.
+Then $x=x_*+O(Q)$ and
+\[
+ \frac{d}{Q^2}
+ =\frac{(n-s^2)/12+1/8-M(w')}{Q^2}
+ =-t/6-m(u)+O(1/Q),
+\]
+since $X=Q^7$. Also
+$T(n)+\mathcal C-P_p(x)=\mathcal E-\ell_*+\beta(s-X)$,
+which divided by $Q^2$ gives $\|u\|^2+O(1/Q)$. Subtracting
+\eqref{eq:tent} from $P_p(x)$ adds the maximum in~\eqref{eq:limitcost}
+after scaling, up to $O(1/Q)$. These scores are attainable for large
+$n$ by the box test of Section~\ref{sec:solver} with $h_0=AQ^2$ for
+a sufficiently large fixed $A$.
+
+Conversely Theorem~\ref{thm:main} and Lemma~\ref{lem:inverse}
+put a true optimum in a bounded set of $(u,t)$, since
+$X|s-X|\ll Q^2$ by~\eqref{eq:peakray}. The model minimum therefore
+has bounded cost. The sublevel sets of $f$ are compact, so the same
+estimates apply there.
+\end{proof}
+
+With $\phi'=\phi_{1:6}$ as before, set
+\[
+ Bx=(R\mathcal P x,(\phi')^\mathsf T x),\qquad
+ d_Q=\operatorname{diag}(Q^{-1},\ldots,Q^{-1},Q^5),\qquad
+ \Gamma_Q=d_Q B\ZZ^6 .
+\]
+The covolume is $v=|\det B|=\sqrt{\det C}/V_6$ as in the proof
+of~\eqref{eq:peakcount}. For $n\equiv r\bmod12$ the points
+$(u,t)$ form the translate
+\begin{equation}\label{eq:translated}
+ \Gamma_Q+d_Q B\pi\zeta(r)+Q^5(\phi_7/2-X)e_6 .
+\end{equation}
+The first shift is one of six rational marks in lattice coordinates,
+the second moves vertically.
+
+\subsection{Compactness}
+Let $A$ be the matrix of multiplication by $t_*$ on columns of
+coefficients in the six-element basis of Section~\ref{sec:spacing}.
+Write a subscript $6$ for a leading six-by-six submatrix.
+Direct multiplication in \texttt{geometry.py} gives
+\[
+ \det M_6\ne0,\quad A^\mathsf T M_6=M_6 A,\quad
+ (M_6-2G_{B,6})A=M_6,\quad
+ J_6=\tfrac12 M_6(A^{-1}-I/t_*)=\mathcal P^\mathsf T C\mathcal P .
+\]
+The last identities follow from $p=(1-1/t_*)/2$ and~\eqref{eq:split}
+on $g=0$. Thus $V_{1:6}$ is an eigenvector for $t_*$, with left
+eigenvector $\phi'$. On the quotient by that line, $A$ is self-adjoint
+for $J_6$. Choose the orthogonal factor in $R$ so that $BAB^{-1}$
+is diagonal. Its entries are the six distinct conjugates of $t_*$.
+
+\begin{lemma}\label{lem:compact}
+The group of positive diagonal matrices of determinant one modulo
+the stabilizer of $B\ZZ^6$ and its six marks is compact.
+\end{lemma}
+\begin{proof}
+For such a matrix $D$ choose a nonzero $x\in\ZZ^6$ with $DBx$
+bounded uniformly in $D$. A cube of volume greater than $v$ has
+two points equal modulo $DB\ZZ^6$, by integration over a fundamental
+cell. Form
+\[
+ E_x=(x,Ax,\ldots,A^5x).
+\]
+This matrix is nonsingular by irreducibility of $P$. All entries
+of $DBE_x$ are bounded, since $BAB^{-1}$ is diagonal. Thus the
+integer $|\det E_x|$ is bounded. Only finitely many row lattices
+are possible, since one of index $m$ contains $m\ZZ^6$.
+
+Within one row lattice write $E_x=U_x E_z$ for a fixed representative
+$z$ and a unimodular $U_x$. Then $U_x$ commutes with $A$ since
+$AE_x$ and $AE_z$ obey the same companion recurrence on the right.
+Refine the classes by $U_x\bmod12$ and the signs of the coordinates
+of $Bx$, all nonzero by nonsingularity of $BE_x$. Relative to a
+representative $y$ of the refined class, $E_x=UE_y$ with
+$U\equiv I\bmod12$. The diagonal $BUB^{-1}$ is positive, fixes
+the lattice and all marks, and has determinant one. The entries
+of $DBUB^{-1}$ are $(DBx)_i/(By)_i$. They are bounded above and
+hence away from zero because the set of $y$ is finite. This gives
+compact representatives for the quotient.
+\end{proof}
+
+\subsection{Averaging along the last coordinate}
+For $h\ge0$ let $K_h=\{f\le h\}$. At $\|u\|^2\le h$ its vertical
+interval is
+\begin{equation}\label{eq:vertical}
+ [-a_-(h-\|u\|^2)-6m(u),\ a_+(h-\|u\|^2)-6m(u)].
+\end{equation}
+Write $G_h(Q)$ for the probability that a uniformly translated
+$\Gamma_Q$ meets $K_h$. The mean number of hits is
+\begin{equation}\label{eq:mass}
+ \frac{|K_h|}{v}=K h^{7/2},\qquad K=\frac{16\pi^2(a_-+a_+)}{105v},
+\end{equation}
+by integration of the interval length over a five-ball. This
+bounds $G_h(Q)$ above, with equality for a packing. The difference
+of two such means bounds the probability change when $h$ changes,
+so $G_h$ is locally Lipschitz in $h$ uniformly in $Q$. Extend by
+zero for $h<0$. The function is also continuous in the diagonal
+on the compact quotient. Indeed a diagonal close to the identity
+moves points in a bounded set by a small amount, and $f$ is
+Lipschitz there. Transporting uniform measure gives upper and
+lower bounds by changing the threshold. In particular a relative
+change $\delta$ in $Q$ costs $O_h(|\delta|)$ for $|\delta|\le1/2$.
+
+\begin{proposition}\label{prop:averaging}
+On $N\le n<N+L_0$ in any one odd class modulo twelve, with
+$N^{1/7}\le L_0\le N$, the proportion with $F_n\le h$ is
+\[
+ G_h(N^{1/14})+
+ O_h\left(N^{-1/14}+\frac{L_0}{N}
+              +\left(\frac{N^{1/7}}{L_0}\right)^{1/6}\right).
+\]
+\end{proposition}
+\begin{proof}
+Apply $d_{Q_0/Q}$ with $Q_0=N^{1/14}$ to~\eqref{eq:translated}.
+The lattice and mark are now fixed. On the relevant bounded sets
+this and Lemma~\ref{lem:model} change the threshold by at most
+$O_h(L_0/N+N^{-1/14})$ in either direction. The remaining translation
+moves with speed $Q_0^5/(2\sqrt n)$ over a vertical segment of length
+$S\asymp L_0/N^{1/7}$. Between consecutive samples it moves by
+$O(N^{-1/7})$. Integrating over each step of twelve with the
+threshold increased or decreased by $O_h(N^{-1/7})$ brackets the
+sample mean, up to $O(1/L_0)$ at the ends. The speed varies by a
+relative $O(L_0/N)$, which also bounds the cost of passing to
+uniform length on the segment.
+
+For $0<\epsilon\le1$, choose a fundamental cell of $\Gamma_{Q_0}$
+of transverse width $O(\epsilon)$ and vertical width
+$O(\epsilon^{-5})$, centred at zero. Such a cell is obtained from
+a bounded cell at $Q_0\epsilon$ by undoing $d_\epsilon$, by
+Lemma~\ref{lem:compact}. Translate the segment by a point of this
+cell. The transverse shift can be absorbed into a threshold change
+of $O_h(\epsilon)$, while the vertical shift costs only
+$O(\epsilon^{-5}/S)$ at the ends. Averaging the shifted segments
+over the cell gives the uniform translate probability at either
+adjusted threshold. Take $\epsilon=\min(1,S^{-1/6})$ and use the
+uniform bound for threshold changes.
+\end{proof}
+
+Partition $[N,2N)$ into intervals of lengths comparable to $N^{4/7}$.
+Proposition~\ref{prop:averaging} and the relative-change bound give
+the proportion on the whole interval as
+\begin{equation}\label{eq:blockmean}
+ \int_1^2 G_h((Ny)^{1/14})\,dy+O_h(N^{-1/14}).
+\end{equation}
+This works also for the pooled odd sides. Replacing $D$ by $E$
+costs $O(N^{-1/7})$ in the threshold. For a sum with weights $1/n$
+the same argument replaces $dy$ by $dy/y$ before normalization.
+Indeed the weights vary by a relative $O(N^{-3/7})$ on each piece.
+
+Summing the latter estimate over dyadic blocks, with a bounded
+contribution from an incomplete last block, reduces logarithmic
+averages to time averages along $d_{\exp(t/14)}$. These converge
+to Haar averages on the closure of this one-parameter subgroup.
+Every subsequential limit of the time measures is invariant under
+fixed time shifts, hence by continuity under this closed group.
+The limiting probabilities form a continuous distribution function
+by~\eqref{eq:mass} and the uniform upper bound on the minima from
+compactness. This proves the logarithmic assertion of
+Theorem~\ref{thm:oscillation}.
+
+\subsection{A common small tail}
+In fact all these shapes give the same answer for very small $h$.
+For every diagonal representative $D$ and $x\in\ZZ^6\setminus\{0\}$,
+\begin{equation}\label{eq:prod}
+ \left|\prod_{i=1}^6(DBx)_i\right|
+   =\frac{v|\det E_x|}{\sqrt{\operatorname{disc} P}}>3\cdot10^{-14}.
+\end{equation}
+Indeed the determinant of $DBE_x$ factors as the coordinate product
+times a Vandermonde determinant. We have
+\[
+ 0.088<v<0.089,\quad \operatorname{disc} P=8013776885148756838031617425408,
+ \quad 1024\mid\det E_x .
+\]
+For the divisibility, the matrix
+\[
+ U=\frac1{16}\begin{pmatrix}
+ 1&0&0&0&0&0\\-1&2&0&0&0&0\\-2&0&4&0&0&0\\2&-4&-4&8&0&0\\
+ -7&0&-4&0&16&0\\-9&2&4&-8&0&16
+ \end{pmatrix}
+\]
+has determinant $1/1024$ and $E_xU$ is integral on the six unit
+vectors. The program \texttt{geometry.py} checks this identity and
+computes the discriminant as $\det(\operatorname{tr}A^{i+j})_{0\le i,j<6}$.
+
+By~\eqref{eq:vertical} every point of $K_h$ satisfies
+\begin{equation}\label{eq:verticalbound}
+ -3412h+3327\|u\|^2\le t\le84h .
+\end{equation}
+The absolute coordinate product of a difference of two points is
+at most $3500h(4h/5)^{5/2}$ by arithmetic--geometric mean. This
+is less than~\eqref{eq:prod} for $h\le10^{-5}$. Thus for all
+$0\le h\le10^{-5}$ the event $F_n\le h$ even has natural density
+$Kh^{7/2}$ within each class, by~\eqref{eq:blockmean} and dyadic
+summation. For $h\le10^{-7}$ the bound still works after dividing
+the right side of~\eqref{eq:prod} by $12^6$. Hence even distinct
+marks cannot both hit the region under a common translation,
+by~\eqref{eq:mark}.
+
+\subsection{Two different dyadic limits}
+Fix $h=1/64$. Rational enclosures in \texttt{geometry.py} give
+\[
+ \pi^2/v>110,\qquad
+ 0.0282378638641522<K/2^{21}<0.0282378638641523 .
+\]
+Here $\pi$ is enclosed using $16\arctan(1/5)-4\arctan(1/239)$ and
+successive alternating sums. We give both finite comparisons in
+\texttt{caps.py}.
+
+\paragraph{Packing for $1\le Q\le1.06$.}
+A collision requires $x\in\ZZ^6\setminus\{0\}$ with
+\[
+ J_6(x)\le (53/200)^2,\qquad |(\phi')^\mathsf T x|\le3500/64
+\]
+by the transverse diameter and~\eqref{eq:verticalbound}. Use the
+unimodular row basis
+\[
+ \begin{pmatrix}
+ 0&-1&-1&0&1&0\\
+ 3&1&-3&3&5&-6\\
+ -3&-2&2&-3&-4&7\\
+ -1&-1&0&-1&0&3\\
+ -5&-3&4&-5&-7&12\\
+ 11&7&-8&12&16&-27
+ \end{pmatrix}.
+\]
+In this basis $J_6(x)/(53/200)^2+((\phi')^\mathsf T x)^2/(3500/64)^2$
+strictly dominates half the square of each coefficient, by six
+positive pivot tests. Thus all coefficients have magnitude less
+than two. Of $729$ tuples only $x=\pm(-11,-7,8,-12,-16,27)$ survive
+the two tests and nonzero condition. The transverse and vertical
+separations exceed $0.1708/Q$ and $49.28Q^5$ respectively. The
+lower point has transverse radius at least $0.1708/Q-1/8$. Thus
+\eqref{eq:verticalbound} gives
+\[
+ 49.28Q^5<3496h-3327(0.1708/Q-1/8)^2 .
+\]
+This fails even with the left side evaluated at the lower endpoint
+and the right side at the upper, on each of the three intervals
+cut out by $1,1.01,1.03,1.06$.
+
+\paragraph{Overlap for $1.64\le Q\le1.73$.}
+The vector $x=(0,1,1,0,-1,0)$ gives a lattice shift $(u,t)$ with
+$0.315<Q\|u\|<0.3151$ and $0.999<t/Q^5<1$. Set $d=\|u\|/2$,
+so $0.091<d<0.097$ and $t>3$. Write the transverse coordinates
+of two points as $w\pm u/2$, and put
+\[
+ z=w\cdot u/\|u\|,\qquad w_\perp=w-zu/\|u\|,\qquad
+ g_\pm=h-\|w\pm u/2\|^2 .
+\]
+When $g_\pm\ge0$, $\|w\|\le\sqrt{h-d^2}<0.086$, so polarization gives
+\[
+ 6|m(w+u/2)-m(w-u/2)|\le168\|w\|\|u\|<3 .
+\]
+Intersect the vertical interval at $w-u/2$ with that at $w+u/2$
+shifted down by $t$. The length is the positive part of the least
+of the two widths and the two differences of opposite endpoints.
+By~\eqref{eq:vertical} it is bounded below by the positive part of
+\[
+ \min\{3491g_+,3491g_-,\ 80g_++3411g_--t-3,\
+                         3411g_++80g_-+t-3\}.
+\]
+This lower bound also works if either $g_\pm<0$. Equivalently,
+the expression before taking positive part is
+\[
+ 3491(h-\|w\|^2-d^2)
+     -\max\{6982d|z|,\ |t-6662dz|+3\}.
+\]
+The two terms of the maximum agree at $z_0'=(t+3)/(13644d)$.
+Each is $6982d$-Lipschitz, and $|z|\le z_0'+|z-z_0'|$. Hence
+the common height is at least
+\[
+ 3491\big(h-\|w_\perp\|^2-(d+z_0'+|z-z_0'|)^2\big)_+ .
+\]
+Throughout the scale interval
+\[
+ d+z_0'<\frac{0.3151}{2Q}+\frac{2Q(Q^5+3)}{13644\cdot0.315}
+     <0.10742 ,
+\]
+the last bound by convexity and the two endpoint tests. Integrate
+first in the four perpendicular directions, where the unit ball
+has volume $\pi^2/2>55v$. The overlap volume divided by $v$ exceeds
+\[
+ \frac{2\cdot55\cdot3491}{3}
+   \int_{0.10742}^{1/8}(1/64-y^2)^3\,dy>0.00004 .
+\]
+For a translate with $k>0$ hits, at most $k-1$ hits have a successor
+by this fixed shift, by taking a point of greatest last coordinate.
+Integrating this inequality deducts the full overlap from the mean
+number of hits. Thus $G_h(Q)<0.0282$ throughout this second range,
+with a uniform strict margin.
+
+\paragraph{Recurrence.}
+There are integers $j\to\infty$ with $d_{2^{j/14}}$ tending to the
+identity in the compact quotient, by taking increasingly separated
+differences in a convergent subsequence of powers. In~\eqref{eq:blockmean}
+with $N=2^j$ the limiting integrand is therefore $G_h(y^{1/14})$.
+Its argument stays in the packing range, giving $K/2^{21}$, the
+universal upper bound. Replacing $j$ by $j+10$ gives argument
+$(2^{10}y)^{1/14}$ in the overlap range, so the limiting integral
+is below $0.0282$. A natural density would force convergence on
+dyadic intervals. This proves Theorem~\ref{thm:oscillation}.
+
+\subsection{Increments between two scales}\label{subsec:increments}
+Although the distribution of $F_n$ varies from block to block,
+changes over shorter intervals have a simple limit. Write
+$A(n)=a(n)-\alpha n^2$.
+
+\begin{proposition}\label{prop:increments}
+Take $n$ uniformly in $[N,2N)$ in any one odd class modulo twelve.
+For positive integers $j=j(N)$ with $N^{1/28}=o(j)$ and $j=o(N^{1/7})$,
+the random variable
+\[
+ Y_j(n)=\frac{A(n+12j)-A(n)}{j}
+\]
+converges in distribution to
+\[
+ \lambda\,\delta_{p_0-1/2}+(1-\lambda)\,\delta_0,\qquad
+ \lambda=\frac{1/2-p}{1/2-p_0}.
+\]
+Here $\delta_c$ denotes unit mass at $c$. The error in the mean of
+any $1$-Lipschitz test function is $O(j/N^{1/7}+N^{1/28}/j)$.
+\end{proposition}
+\begin{proof}
+Partition the progression into blocks of $\ce{N^{1/7}}$ terms
+and extend each block forward by $j$ terms. On an extended block
+only boundedly many distinct projections can occur at optimality.
+Indeed by Lemma~\ref{lem:model} and its proof the scaled coordinates
+are bounded. Fixing the scale at the start of the block as in
+Proposition~\ref{prop:averaging}, the vertical translation varies
+by $O(1)$. The projections therefore lie in a fixed-radius ball
+in these coordinates, with uniform separation by compactness.
+Each such projection stays in bounded scaled coordinates throughout
+the extended block, so~\eqref{eq:tent} applies at every term with
+$d=O(N^{1/7})$.
+
+After subtracting $\alpha n^2$, each projection gives the minimum
+of two affine functions of the progression index, with slopes
+$p_0-1/2$ and zero by~\eqref{eq:envelopes}. Thus $A(n)$ is within
+$O(N^{1/28})$ of the maximum of a bounded number of these functions.
+This continuous piecewise affine maximum has only boundedly many
+breakpoints. Except at $O(j)$ starting indices per block its
+difference quotient equals one of the two slopes, and even across
+a breakpoint the quotient lies between them. Hence the mean
+distance of $Y_j$ from the two-point set is
+$O(j/N^{1/7}+N^{1/28}/j)$.
+
+Finally telescoping gives $\EE Y_j=-12c_*+O(N^{-1/2})$ by
+Theorem~\ref{thm:main}, since the $j$ terms at each end have
+$A(n)+c_* n=O(\sqrt N)$. But $-12c_*=p-1/2$. For a $1$-Lipschitz
+test function subtract the line interpolating its two values at
+the slopes. The residual is bounded by twice the distance to the
+two-point set, and the mean of the line is determined by $\EE Y_j$.
+This gives the claimed masses and error.
+\end{proof}
+
+\section{Reproduction and dependencies}\label{sec:verification}
+
+The companion repository
+\url{https://github.com/jasondavies/peaceable-queens-odd}
+includes the two searches, the finite comparisons and the partial
+Lean formalization. No tables or programs from the earlier papers
+are required to run it. The mathematical input from Paper~I is
+specified in the proof of Lemma~\ref{lem:entry}. Paper~II supplies
+the even case when combining the two aggressor bounds.
+
+Run \texttt{python3 -B code/verify.py verify} from the repository
+root. The script verifies the SHA-256 manifest and runs the checks
+sequentially. Python uses only the standard library. All numerical
+comparisons in the proof use integers, rationals or outward rational
+intervals. In particular the sextic, the cubic and the ellipsoid
+boundaries require no floating-point decisions. Separate tests
+compare the counting identities with literal boards and the lattice
+enumerations with direct searches in small boxes. The verification
+regenerates both records in Table~\ref{tab:answers} and the data
+in Figures~\ref{fig:switches} and~\ref{fig:peaks}.
+
+The seven Lean files use only Lean~4.37.0 core. The audit treats
+warnings as errors and runs \texttt{\#print axioms} for all
+274 declarations. The only allowed dependencies are
+\texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}.
+The formal statements include the algebra of the score bounds,
+the implications between error estimates and the threshold
+arithmetic. The correspondence with boards, the correctness and
+complexity arguments for the search, the counting and limit
+arguments, and the application of the Subspace Theorem are in the
+written proof. The checks of finite inequalities are external to Lean.
+
+\paragraph{Questions.}
+How early does the exact program apply? Is the lower limit of the
+dyadic proportions in Theorem~\ref{thm:oscillation} computable to
+arbitrary precision? What is the distribution of the increments
+in Proposition~\ref{prop:increments} for a fixed step?
+
+\paragraph{Acknowledgements.}
+The author thanks the contributors to OEIS~A250000 and A308632 for
+the computational record and acknowledges S.~Ainley and B.~Jubin
+for the construction underlying the switch analysis.
+
+\paragraph{Declaration of AI use.}
+The author initiated and directed the research. OpenAI Codex, using
+GPT-6.3-Astra, contributed to the mathematical arguments, the design
+and implementation of the solver and verification programs, the
+Lean proofs, and the drafting and revision of this paper.
+
+\small
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

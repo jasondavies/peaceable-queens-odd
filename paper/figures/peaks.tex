@@ -1,0 +1,54 @@
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[font=\footnotesize,text=pqInk,>=Stealth,
+  rule/.style={draw=pqInk,line width=.45pt},
+  head/.style={font=\footnotesize\bfseries,anchor=west,inner sep=0pt},
+  grid/.style={draw=pqInk!24,line width=.3pt}]
+  \node[head] at (0,5.38) {A\quad Loss on the seventh-root scale};
+  \node[head] at (8.05,5.38) {B\quad Nine sides at a peak};
+  \draw[pqInk!30] (7.62,.02)--(7.62,5.52);
+  \begin{scope}[shift={(3.98,1.18)},x=.049cm,y=.066cm]
+    \node at (0,56.2) {$D(m)/m^{1/7}$};
+    \foreach \v/\lab in {0/0,10/.01,20/.02,30/.03,40/.04,50/.05}{
+      \draw[grid] (-60,\v)--(60,\v);
+      \node[left] at (-60,\v) {$\lab$};
+    }
+    \draw[pqAmber,densely dashed,line width=.6pt] (-60,15.625)--(60,15.625);
+    \node[above,pqAmber,inner sep=1pt] at (42,15.625) {$1/64$};
+    \draw[rule] (-60,50)--(-60,0)--(60,0);
+    \draw[pqTeal!58,line width=.37pt] plot coordinates {\oddLossPoints};
+    \draw[only marks,mark=*,mark size=.87pt,pqTeal!90!black] plot coordinates {\oddLossPoints};
+    \fill[pqAmber] (0,0) circle[radius=1.9pt];
+    \foreach \i in {-60,-40,-20,0,20,40,60}
+      \node[below] at (\i,-.8) {$\i$};
+    \node at (0,-13.4) {$m=n_0+12\cdot18\,892\,i$};
+  \end{scope}
+  \begin{scope}[shift={(11.85,2.09)},x=.645cm,y=3.58cm]
+    \node at (0,.781) {$a(m)-T(m)$};
+    \foreach \v/\lab in {-.2/{-.2},0/0,.2/.2,.4/.4,.6/.6}{
+      \draw[grid] (-4.35,\v)--(4.35,\v);
+      \node[left] at (-4.35,\v) {$\lab$};
+    }
+    \draw[pqAmber,densely dashed,line width=.6pt] (-4.35,\oddCeiling)--(4.35,\oddCeiling);
+    \node[right,pqAmber,inner sep=1pt] at (4.35,\oddCeiling) {$\mathcal C$};
+    \draw[rule] (-4.35,.65)--(-4.35,-.26)--(4.35,-.26);
+    \draw[pqTeal!64,line width=.55pt] plot coordinates {\oddPeakPoints};
+    \draw[only marks,mark=*,mark size=1.6pt,pqTeal!90!black] plot coordinates {\oddPeakPoints};
+    \fill[pqAmber] (0,\oddCentre) circle[radius=2pt];
+    \foreach \j/\gap in {-4/0,-3/1,-2/0,-1/1,0/0,1/1,2/2,3/0,4/1}{
+      \node at (\j,-.337) {$\j$};
+      \node[pqAmber] at (\j,-.457) {$\gap$};
+    }
+    \node[left] at (-4.35,-.337) {$j$};
+    \node[left,pqAmber] at (-4.35,-.457) {gap};
+    \node at (0,-.585) {$m=n_0+12j$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Two scales at $n_0=859068439958475640268717580253$.
+Each dot uses an exact optimum. Lines join samples for readability.
+A samples $-60\le i\le60$ and marks the threshold from
+Theorem~\ref{thm:oscillation}. B magnifies the highlighted side,
+reverses the loss axis and gives the maximum aggressor gap below each point.
+At the centre the height is within $0.000002738$ of $\mathcal C$.}
+\label{fig:peaks}
+\end{figure}
