@@ -2,7 +2,7 @@
 
 [Jason Davies](mailto:jason@jasondavies.com) · 16 December 2026
 
-[Paper (PDF)](paper/main.pdf) · [Source](paper/main.tex) · [Exact values and placements](code/answers.txt) · [Guide to the checks](code/README.md)
+[Hexagon 2612.03110](https://hexagonmath.org/2612.03110) · [Paper (PDF)](paper/main.pdf) · [Source](paper/main.tex) · [Exact values and placements](code/answers.txt) · [Guide to the checks](code/README.md)
 
 ![Why an odd side costs a linear term: the missing balanced cut and splitting the middle switch](paper/figures/switches.svg)
 
