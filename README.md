@@ -65,6 +65,10 @@ $$
 a(10^{30}+1)=145833333333333333333333333333618768675388983831390752694998.
 $$
 
+![Telescopic geometry of the certified optimal odd board n = 10^30 + 1 across three scales](paper/figures/telescopic.svg)
+
+*Three-scale zoom of the certified $n = 10^{30}+1$ optimal placement ([code/answers.txt](code/answers.txt)): (A) macro board scale $O(n)$, indistinguishable from Ainley's four pentagons; (B) $10^{15}\times$ zoom into the centre $(n/2,n/2)$ in units of $10^{14}$, revealing the hidden fifth central Black pentagon ($B_c \approx 2.30 \times 10^{28}$ queens) carved by the shifted cuts $H, B, S$ and the essential middle Black ribbon $[J,K)$ of the $B,W,B,W$ diagonal band; (C) $10^{14}\times$ further zoom ($10^{29}\times$ total) at $H \cap J$ showing single squares and the exact adjacent-diagonal exchange $-308{,}725{,}842{,}004{,}947 \leftrightarrow -308{,}725{,}842{,}004{,}946$, which trims one Black queen here and adds one White queen at the top border ($y=0$) to achieve exact equality $W=B$.*
+
 Both $10^{30}+1$ and $10^{210}+1$ have [complete records](code/answers.txt).
 To reproduce a single result, using Python alone, run
 
